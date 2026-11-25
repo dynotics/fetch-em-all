@@ -18,9 +18,7 @@ connection helper later, get_db() below can be swapped for it.
 Every query uses %s placeholders, and the values go in a separate tuple, so
 user input is never pasted into SQL text.
 
-NOTE: trainer.password_hash is CHAR(60) in create_tables.sql, which fits bcrypt
-only. Werkzeug's hashes are longer (scrypt is about 160 characters), so the
-column has to become VARCHAR(255) before registering works on MySQL.
+Passwords are stored as werkzeug hashes in trainer.password_hash VARCHAR(255).
 """
 
 import os
