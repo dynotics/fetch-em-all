@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Register · Fetch 'Em All</title>
+</head>
+<body>
+  <h1>Create an account</h1>
+
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      <ul class="flashes">
+        {% for message in messages %}<li>{{ message }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  {% endwith %}
+
+  <form method="post">
+    <p>
+      <label for="username">Username</label><br>
+      <input id="username" name="username" value="{{ username }}" maxlength="30" required autofocus>
+    </p>
+    <p>
+      <label for="email">Email</label><br>
+      <input id="email" name="email" type="email" value="{{ email }}" maxlength="255" required>
+    </p>
+    <p>
+      <label for="password">Password (at least 8 characters)</label><br>
+      <input id="password" name="password" type="password" minlength="8" required>
+    </p>
+    <p>
+      <label for="confirm">Confirm password</label><br>
+      <input id="confirm" name="confirm" type="password" minlength="8" required>
+    </p>
+    <p><button type="submit">Register</button></p>
+  </form>
+
+  <p>Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+</body>
+</html>
