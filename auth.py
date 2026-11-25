@@ -221,8 +221,15 @@ def login():
             )
             trainer = cur.fetchone()
 
+        ok = False
+        if trainer is not None:
+            try:
+                ok = check_password_hash(trainer["password_hash"], password)
+            except ValueError:
+                ok = False   # not a werkzeug hash (e.g. the sample data's placeholders)
+
         # Same message for a wrong username or a wrong password
-        if trainer is None or not check_password_hash(trainer["password_hash"], password):
+        if not ok:
             flash("Incorrect username or password.")
             return render_template("login.html", username=username), 401
 
