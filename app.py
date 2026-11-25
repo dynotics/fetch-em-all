@@ -1,0 +1,57 @@
+# Fetch 'Em All: the Flask app for our Pokédex + team builder!
+# Run with: flask --app app run --debug --port 5001
+
+import os
+
+import pymysql
+from dotenv import load_dotenv
+from flask import Flask, render_template, request
+
+load_dotenv()  # pulls the DB settings + SECRET_KEY out of .env
+
+app = Flask(__name__)
+app.secret_key = os.environ["SECRET_KEY"]
+
+
+def get_db():
+    # Fresh connection for each request where DictCursor hands rows back as dicts, so templates
+    # can use p.name
+    # Autocommit's off, so remember conn.commit() after any INSERT, UPDATE or DELETE. Which is
+    # also what lets a new team and its first Pokémon go in together as one transaction
+    # (teams can't be empty).
+    return pymysql.connect(
+        host=os.environ.get("DB_HOST", "localhost"),
+        port=int(os.environ.get("DB_PORT", "3306")),
+        user=os.environ.get("DB_USER", "root"),
+        password=os.environ.get("DB_PASSWORD", ""),
+        database=os.environ.get("DB_NAME", "pokedex"),
+        charset="utf8mb4",
+        cursorclass=pymysql.cursors.DictCursor,
+    )
+
+
+# An empty search shows everything, otherwise we match part of the name (or the exact
+# Pokédex number if it's all digits)
+SEARCH_SQL = """
+    SELECT p.pokedex_number, p.name, p.base_stat_total,
+           GROUP_CONCAT(pt.type_name ORDER BY pt.type_slot SEPARATOR '/') AS types
+    FROM pokemon p
+    JOIN pokemon_type pt ON pt.pokedex_number = p.pokedex_number
+    WHERE %s = '' OR p.name LIKE %s OR p.pokedex_number = %s
+    GROUP BY p.pokedex_number, p.name, p.base_stat_total
+    ORDER BY p.pokedex_number
+"""
+
+
+@app.route("/")
+def index():
+    q = request.args.get("q", "").strip()
+    # isdecimal() over isdigit() since int() chokes on any chars like "²". Text searches get None
+    # here, and = NULL never matches so they skip the number check.
+    number = int(q) if q.isdecimal() else None
+
+    with get_db() as conn, conn.cursor() as cur:
+        cur.execute(SEARCH_SQL, (q, f"%{q}%", number))
+        pokemon = cur.fetchall()
+
+    return render_template("index.html", pokemon=pokemon, q=q)
