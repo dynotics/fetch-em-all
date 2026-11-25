@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros.html" import type_badges %}
+{% block title %}Pokédex · Fetch 'Em All{% endblock %}
+{% block content %}
+<h1>Pokédex</h1>
+<form class="row" method="get">
+  <input name="q" value="{{ q }}" placeholder="Search by name">
+  <select name="type">
+    <option value="">Any type</option>
+    {% for t in types %}<option {{ 'selected' if t.type_name == type_filter }}>{{ t.type_name }}</option>{% endfor %}
+  </select>
+  <button class="btn">Search</button>
+</form>
+<table>
+  <tr><th>#</th><th>Name</th><th>Type</th><th>Gen</th><th>BST</th></tr>
+  {% for p in rows %}
+  <tr>
+    <td>{{ '%03d' % p.dex_no }}</td>
+    <td><a href="{{ url_for('pokedex.pokemon', dex_no=p.dex_no) }}">{{ p.name }}</a></td>
+    <td>{{ type_badges(p.types) }}</td><td>{{ p.generation }}</td><td>{{ p.bst }}</td>
+  </tr>
+  {% else %}<tr><td colspan="5">No Pokémon match.</td></tr>{% endfor %}
+</table>
+{% endblock %}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Fetch 'Em All{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="{{ url_for('home') }}">Fetch 'Em All</a>
+  <a href="{{ url_for('pokedex.pokedex') }}">Pokédex</a>
+  {% if session.user_id %}
+    <a href="{{ url_for('teams.my_teams') }}">My Teams</a>
+    <span class="spacer"></span>
+    <span class="muted">{{ session.username }}</span>
+    <a href="{{ url_for('auth.logout') }}">Log out</a>
+  {% else %}
+    <span class="spacer"></span>
+    <a href="{{ url_for('auth.login') }}">Log in</a>
+    <a href="{{ url_for('auth.register') }}">Register</a>
+  {% endif %}
+</header>
+<main>
+  {% for msg in get_flashed_messages() %}<div class="flash">{{ msg }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

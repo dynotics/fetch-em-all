@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Fetch 'Em All</h1>
+<p>{{ counts.pokemon }} Pokémon · {{ counts.users }} trainers · {{ counts.public_teams }} public teams</p>
+<p><a class="btn" href="{{ url_for('pokedex.pokedex') }}">Browse the Pokédex</a>
+   {% if session.user_id %}<a class="btn" href="{{ url_for('teams.my_teams') }}">Build a team</a>{% endif %}</p>
+{% if recent %}
+<h2>Recent public teams</h2>
+<ul>{% for t in recent %}
+  <li><a href="{{ url_for('teams.team_page', team_id=t.team_id) }}">{{ t.team_name }}</a> by {{ t.username }}</li>
+{% endfor %}</ul>
+{% endif %}
+{% endblock %}

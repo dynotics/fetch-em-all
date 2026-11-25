@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}My Teams · Fetch 'Em All{% endblock %}
+{% block content %}
+<h1>My teams</h1>
+<form method="post" action="{{ url_for('teams.new_team') }}" class="row">
+  <input name="team_name" placeholder="New team name" required maxlength="50">
+  <label class="inline"><input type="checkbox" name="is_public" value="1"> Public</label>
+  <button class="btn">Create team</button>
+</form>
+<table>
+  <tr><th>Team</th><th>Members</th><th>Visibility</th></tr>
+  {% for t in teams %}
+  <tr><td><a href="{{ url_for('teams.team_page', team_id=t.team_id) }}">{{ t.team_name }}</a></td>
+      <td>{{ t.members }}/6</td><td>{{ 'Public' if t.is_public else 'Private' }}</td></tr>
+  {% else %}<tr><td colspan="3">No teams yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}
