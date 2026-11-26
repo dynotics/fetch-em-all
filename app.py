@@ -100,6 +100,29 @@ EVOLUTION_SQL = """
     ORDER BY c.stage, c.pokedex_number
 """
 
+# The pokemon_defense view already multiplies both types together for dual types. 1x gets
+# left out since most types are neutral.
+DEFENSE_SQL = """
+    SELECT attacking_type, multiplier
+    FROM pokemon_defense
+    WHERE pokedex_number = %s AND multiplier <> 1
+    ORDER BY multiplier DESC, attacking_type
+"""
+
+# Types the Pokémon's own types hit for 2x (DISTINCT since both halves of a dual type can hit
+# the same one)
+OFFENSE_SQL = """
+    SELECT DISTINCT e.defending_type
+    FROM pokemon_type pt
+    JOIN effectiveness e ON e.attacking_type = pt.type_name
+    WHERE pt.pokedex_number = %s AND e.multiplier = 2.0
+    ORDER BY e.defending_type
+"""
+
+DAMAGE_ROWS = [("Takes 4× damage from", 4), ("Takes 2× damage from", 2),
+               ("Takes ½× damage from", 0.5), ("Takes ¼× damage from", 0.25),
+               ("Takes no damage from", 0)]
+
 
 @app.route("/pokemon/<int:pokedex_number>")
 def pokemon_page(pokedex_number):
@@ -113,5 +136,13 @@ def pokemon_page(pokedex_number):
         abilities = cur.fetchall()
         cur.execute(EVOLUTION_SQL, (pokedex_number,))
         chain = cur.fetchall()
+        cur.execute(DEFENSE_SQL, (pokedex_number,))
+        defense = cur.fetchall()
+        cur.execute(OFFENSE_SQL, (pokedex_number,))
+        offense = [row["defending_type"] for row in cur.fetchall()]
 
-    return render_template("pokemon.html", p=p, abilities=abilities, chain=chain)
+    damage = [(label, [d["attacking_type"] for d in defense if float(d["multiplier"]) == m])
+              for label, m in DAMAGE_ROWS]
+
+    return render_template("pokemon.html", p=p, abilities=abilities, chain=chain,
+                           damage=damage, offense=offense)

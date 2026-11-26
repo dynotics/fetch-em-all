@@ -45,4 +45,12 @@
   </tr>
   {% endfor %}
 </table>
+
+<h2>Type matchups</h2>
+<table>
+  {% for label, types in damage if types %}
+  <tr><th>{{ label }}</th><td>{{ types | join(", ") }}</td></tr>
+  {% endfor %}
+  <tr><th>Its types deal 2× damage to</th><td>{{ offense | join(", ") or "None" }}</td></tr>
+</table>
 {% endblock %}
