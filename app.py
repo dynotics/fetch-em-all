@@ -1,0 +1,165 @@
+# Fetch 'Em All: the Flask app for our Pokédex + team builder!
+# Run with: flask --app app run --debug --port 5001
+
+import os
+
+from dotenv import load_dotenv
+from flask import Flask, abort, flash, render_template, request
+
+from db import get_db
+
+load_dotenv()  # pulls the DB settings + SECRET_KEY out of .env
+
+app = Flask(__name__)
+app.secret_key = os.environ["SECRET_KEY"]
+
+
+# An empty search shows everything, otherwise we match part of the name (or the exact
+# Pokédex number if it's all digits)
+# A blank filter gets skipped. The type filter goes through EXISTS instead of filtering pt,
+# or a dual type would lose its other type from the GROUP_CONCAT.
+SEARCH_SQL = """
+    SELECT p.pokedex_number, p.name, p.base_stat_total,
+           GROUP_CONCAT(pt.type_name ORDER BY pt.type_slot SEPARATOR '/') AS types
+    FROM pokemon p
+    JOIN pokemon_type pt ON pt.pokedex_number = p.pokedex_number
+    WHERE (%s = '' OR p.name LIKE %s OR p.pokedex_number = %s)
+      AND (%s = '' OR EXISTS (SELECT 1 FROM pokemon_type x
+                              WHERE x.pokedex_number = p.pokedex_number AND x.type_name = %s))
+      AND (%s IS NULL OR p.gen_number = %s)
+      AND (%s IS NULL OR p.base_stat_total >= %s)
+    GROUP BY p.pokedex_number, p.name, p.base_stat_total
+    ORDER BY p.pokedex_number
+"""
+
+
+@app.route("/")
+def index():
+    q = request.args.get("q", "").strip()
+    # isdecimal() over isdigit() since int() chokes on any chars like "²". Text searches get None
+    # here, and = NULL never matches so they skip the number check.
+    # Capped at 5 digits since that covers every Pokédex number, and int() errors out on
+    # strings past 4300 digits
+    number = int(q) if q.isdecimal() and len(q) <= 5 else None
+    type_name = request.args.get("type", "")
+    gen = request.args.get("gen", "")
+    min_bst = request.args.get("min_bst", "").strip()
+
+    with get_db() as conn, conn.cursor() as cur:
+        # The dropdown lists double as the valid values, so a hand-edited URL can't filter on a
+        # type or generation that doesn't exist
+        cur.execute("SELECT type_name FROM type ORDER BY type_name")
+        types = [row["type_name"] for row in cur.fetchall()]
+        cur.execute("SELECT gen_number, region FROM generation ORDER BY gen_number")
+        gens = cur.fetchall()
+
+        if type_name and type_name not in types:
+            flash("That type doesn't exist.")
+            type_name = ""
+        gen_number = int(gen) if gen.isdecimal() and len(gen) <= 3 else None
+        if gen and gen_number not in [g["gen_number"] for g in gens]:
+            flash("That generation doesn't exist.")
+            gen_number = None
+        # 4 digits is plenty since a base stat total tops out at 1530 (6 stats x 255)
+        bst = int(min_bst) if min_bst.isdecimal() and len(min_bst) <= 4 else None
+        if min_bst and bst is None:
+            flash("Minimum base stat total has to be a whole number.")
+            min_bst = ""
+
+        cur.execute(SEARCH_SQL, (q, f"%{q}%", number, type_name, type_name,
+                                 gen_number, gen_number, bst, bst))
+        pokemon = cur.fetchall()
+
+    return render_template("index.html", pokemon=pokemon, q=q, types=types, gens=gens,
+                           type_name=type_name, gen_number=gen_number, min_bst=min_bst)
+
+
+# Types come from a subquery (the same "Fire/Flying" string as the search), so p.* doesn't
+# need a GROUP BY
+POKEMON_SQL = """
+    SELECT p.*, gen.region,
+           (SELECT GROUP_CONCAT(pt.type_name ORDER BY pt.type_slot SEPARATOR '/')
+            FROM pokemon_type pt WHERE pt.pokedex_number = p.pokedex_number) AS types
+    FROM pokemon p
+    JOIN generation gen ON gen.gen_number = p.gen_number
+    WHERE p.pokedex_number = %s
+"""
+
+# FALSE sorts before TRUE, so the hidden ability ends up last
+ABILITIES_SQL = """
+    SELECT a.ability_name, a.description, pa.is_hidden
+    FROM pokemon_ability pa
+    JOIN ability a ON a.ability_name = pa.ability_name
+    WHERE pa.pokedex_number = %s
+    ORDER BY pa.is_hidden, a.ability_name
+"""
+
+# Walks up to the first form, then back down each branch from there, so Jolteon's page shows
+# Eevee and its other evolutions too. stage is 0 for the first form. The CASTs are there
+# because MySQL types a recursive CTE's columns from its first SELECT, where method and
+# min_level are still NULL.
+EVOLUTION_SQL = """
+    WITH RECURSIVE up AS (
+        SELECT %s AS pokedex_number
+        UNION ALL
+        SELECT e.from_pokedex FROM evolution e JOIN up ON e.to_pokedex = up.pokedex_number
+    ),
+    chain AS (
+        SELECT pokedex_number, 0 AS stage,
+               CAST(NULL AS CHAR(40)) AS method, CAST(NULL AS UNSIGNED) AS min_level
+        FROM up WHERE pokedex_number NOT IN (SELECT to_pokedex FROM evolution)
+        UNION ALL
+        SELECT e.to_pokedex, c.stage + 1, e.method, e.min_level
+        FROM evolution e JOIN chain c ON e.from_pokedex = c.pokedex_number
+    )
+    SELECT c.pokedex_number, c.stage, c.method, c.min_level, p.name
+    FROM chain c JOIN pokemon p ON p.pokedex_number = c.pokedex_number
+    ORDER BY c.stage, c.pokedex_number
+"""
+
+# The pokemon_defense view already multiplies both types together for dual types. 1x gets
+# left out since most types are neutral.
+DEFENSE_SQL = """
+    SELECT attacking_type, multiplier
+    FROM pokemon_defense
+    WHERE pokedex_number = %s AND multiplier <> 1
+    ORDER BY multiplier DESC, attacking_type
+"""
+
+# Types the Pokémon's own types hit for 2x (DISTINCT since both halves of a dual type can hit
+# the same one)
+OFFENSE_SQL = """
+    SELECT DISTINCT e.defending_type
+    FROM pokemon_type pt
+    JOIN effectiveness e ON e.attacking_type = pt.type_name
+    WHERE pt.pokedex_number = %s AND e.multiplier = 2.0
+    ORDER BY e.defending_type
+"""
+
+DAMAGE_ROWS = [("Takes 4× damage from", 4), ("Takes 2× damage from", 2),
+               ("Takes ½× damage from", 0.5), ("Takes ¼× damage from", 0.25),
+               ("Takes no damage from", 0)]
+
+
+@app.route("/pokemon/<int:pokedex_number>")
+def pokemon_page(pokedex_number):
+    with get_db() as conn, conn.cursor() as cur:
+        cur.execute(POKEMON_SQL, (pokedex_number,))
+        p = cur.fetchone()
+        if p is None:
+            abort(404)
+
+        cur.execute(ABILITIES_SQL, (pokedex_number,))
+        abilities = cur.fetchall()
+        cur.execute(EVOLUTION_SQL, (pokedex_number,))
+        chain = cur.fetchall()
+        cur.execute(DEFENSE_SQL, (pokedex_number,))
+        defense = cur.fetchall()
+        cur.execute(OFFENSE_SQL, (pokedex_number,))
+        offense = [row["defending_type"] for row in cur.fetchall()]
+
+    damage = [(label, [d["attacking_type"] for d in defense if float(d["multiplier"]) == m])
+              for label, m in DAMAGE_ROWS]
+
+    return render_template("pokemon.html", p=p, abilities=abilities, chain=chain,
+                           damage=damage, offense=offense)

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Pokédex</h1>
+<form method="get" action="{{ url_for('index') }}">
+  <input name="q" value="{{ q }}" placeholder="Name or Pokédex number">
+  <select name="type">
+    <option value="">Any type</option>
+    {% for t in types %}<option {% if t == type_name %}selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  <select name="gen">
+    <option value="">Any generation</option>
+    {% for g in gens %}<option value="{{ g.gen_number }}" {% if g.gen_number == gen_number %}selected{% endif %}>Generation {{ g.gen_number }} ({{ g.region }})</option>{% endfor %}
+  </select>
+  <input name="min_bst" value="{{ min_bst }}" placeholder="Minimum base stat total">
+  <button type="submit">Search</button>
+</form>
+
+{% if pokemon %}
+<table>
+  <tr><th>#</th><th>Name</th><th>Types</th><th>Base stat total</th></tr>
+  {% for p in pokemon %}
+  <tr>
+    <td>{{ p.pokedex_number }}</td>
+    <td><a href="{{ url_for('pokemon_page', pokedex_number=p.pokedex_number) }}">{{ p.name }}</a></td>
+    <td>{{ p.types }}</td>
+    <td>{{ p.base_stat_total }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No Pokémon match{% if q %} "{{ q }}"{% endif %}.</p>
+{% endif %}
+{% endblock %}
