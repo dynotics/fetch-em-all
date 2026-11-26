@@ -38,7 +38,9 @@ def index():
     q = request.args.get("q", "").strip()
     # isdecimal() over isdigit() since int() chokes on any chars like "²". Text searches get None
     # here, and = NULL never matches so they skip the number check.
-    number = int(q) if q.isdecimal() else None
+    # Capped at 5 digits since that covers every Pokédex number, and int() errors out on
+    # strings past 4300 digits
+    number = int(q) if q.isdecimal() and len(q) <= 5 else None
     type_name = request.args.get("type", "")
     gen = request.args.get("gen", "")
     min_bst = request.args.get("min_bst", "").strip()
