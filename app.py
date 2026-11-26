@@ -68,13 +68,50 @@ POKEMON_SQL = """
     WHERE p.pokedex_number = %s
 """
 
+# FALSE sorts before TRUE, so the hidden ability ends up last
+ABILITIES_SQL = """
+    SELECT a.ability_name, a.description, pa.is_hidden
+    FROM pokemon_ability pa
+    JOIN ability a ON a.ability_name = pa.ability_name
+    WHERE pa.pokedex_number = %s
+    ORDER BY pa.is_hidden, a.ability_name
+"""
+
+# Walks up to the first form, then back down each branch from there, so Jolteon's page shows
+# Eevee and its other evolutions too. stage is 0 for the first form. The CASTs are there
+# because MySQL types a recursive CTE's columns from its first SELECT, where method and
+# min_level are still NULL.
+EVOLUTION_SQL = """
+    WITH RECURSIVE up AS (
+        SELECT %s AS pokedex_number
+        UNION ALL
+        SELECT e.from_pokedex FROM evolution e JOIN up ON e.to_pokedex = up.pokedex_number
+    ),
+    chain AS (
+        SELECT pokedex_number, 0 AS stage,
+               CAST(NULL AS CHAR(40)) AS method, CAST(NULL AS UNSIGNED) AS min_level
+        FROM up WHERE pokedex_number NOT IN (SELECT to_pokedex FROM evolution)
+        UNION ALL
+        SELECT e.to_pokedex, c.stage + 1, e.method, e.min_level
+        FROM evolution e JOIN chain c ON e.from_pokedex = c.pokedex_number
+    )
+    SELECT c.pokedex_number, c.stage, c.method, c.min_level, p.name
+    FROM chain c JOIN pokemon p ON p.pokedex_number = c.pokedex_number
+    ORDER BY c.stage, c.pokedex_number
+"""
+
 
 @app.route("/pokemon/<int:pokedex_number>")
 def pokemon_page(pokedex_number):
     with get_db() as conn, conn.cursor() as cur:
         cur.execute(POKEMON_SQL, (pokedex_number,))
         p = cur.fetchone()
+        if p is None:
+            abort(404)
 
-    if p is None:
-        abort(404)
-    return render_template("pokemon.html", p=p)
+        cur.execute(ABILITIES_SQL, (pokedex_number,))
+        abilities = cur.fetchall()
+        cur.execute(EVOLUTION_SQL, (pokedex_number,))
+        chain = cur.fetchall()
+
+    return render_template("pokemon.html", p=p, abilities=abilities, chain=chain)

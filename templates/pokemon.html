@@ -19,4 +19,30 @@
   <tr><th>Speed</th><td>{{ p.speed }}</td></tr>
   <tr><th>Total</th><td>{{ p.base_stat_total }}</td></tr>
 </table>
+
+<h2>Abilities</h2>
+<table>
+  {% for a in abilities %}
+  <tr>
+    <th>{{ a.ability_name }}{% if a.is_hidden %} (hidden){% endif %}</th>
+    <td>{{ a.description or "" }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<h2>Evolution chain</h2>
+<table>
+  <tr><th>Stage</th><th>Pokémon</th><th>Evolves by</th></tr>
+  {% for e in chain %}
+  <tr>
+    <td>{{ e.stage + 1 }}</td>
+    <td>
+      {% if e.pokedex_number == p.pokedex_number %}<b>{{ e.name }}</b>
+      {% else %}<a href="{{ url_for('pokemon_page', pokedex_number=e.pokedex_number) }}">{{ e.name }}</a>{% endif %}
+    </td>
+    {# method comes in as "level-up" (+ a min_level) or like "use-item: Thunder Stone" #}
+    <td>{% if e.min_level %}Level {{ e.min_level }}{% elif e.method %}{{ e.method.replace("use-item: ", "") | title }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
 {% endblock %}
