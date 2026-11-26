@@ -5,7 +5,7 @@ import os
 
 import pymysql
 from dotenv import load_dotenv
-from flask import Flask, render_template, request
+from flask import Flask, abort, render_template, request
 
 load_dotenv()  # pulls the DB settings + SECRET_KEY out of .env
 
@@ -55,3 +55,26 @@ def index():
         pokemon = cur.fetchall()
 
     return render_template("index.html", pokemon=pokemon, q=q)
+
+
+# Types come from a subquery (the same "Fire/Flying" string as the search), so p.* doesn't
+# need a GROUP BY
+POKEMON_SQL = """
+    SELECT p.*, gen.region,
+           (SELECT GROUP_CONCAT(pt.type_name ORDER BY pt.type_slot SEPARATOR '/')
+            FROM pokemon_type pt WHERE pt.pokedex_number = p.pokedex_number) AS types
+    FROM pokemon p
+    JOIN generation gen ON gen.gen_number = p.gen_number
+    WHERE p.pokedex_number = %s
+"""
+
+
+@app.route("/pokemon/<int:pokedex_number>")
+def pokemon_page(pokedex_number):
+    with get_db() as conn, conn.cursor() as cur:
+        cur.execute(POKEMON_SQL, (pokedex_number,))
+        p = cur.fetchone()
+
+    if p is None:
+        abort(404)
+    return render_template("pokemon.html", p=p)

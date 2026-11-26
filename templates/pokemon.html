@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>#{{ p.pokedex_number }} {{ p.name }}</h1>
+<table>
+  <tr><th>Types</th><td>{{ p.types }}</td></tr>
+  <tr><th>Generation</th><td>{{ p.gen_number }} ({{ p.region }})</td></tr>
+  <tr><th>Height</th><td>{{ p.height }} m</td></tr>
+  <tr><th>Weight</th><td>{{ p.weight }} kg</td></tr>
+</table>
+
+<h2>Base stats</h2>
+<table>
+  <tr><th>HP</th><td>{{ p.hp }}</td></tr>
+  <tr><th>Attack</th><td>{{ p.attack }}</td></tr>
+  <tr><th>Defense</th><td>{{ p.defense }}</td></tr>
+  <tr><th>Special Attack</th><td>{{ p.sp_attack }}</td></tr>
+  <tr><th>Special Defense</th><td>{{ p.sp_defense }}</td></tr>
+  <tr><th>Speed</th><td>{{ p.speed }}</td></tr>
+  <tr><th>Total</th><td>{{ p.base_stat_total }}</td></tr>
+</table>
+{% endblock %}

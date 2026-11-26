@@ -13,7 +13,7 @@
   {% for p in pokemon %}
   <tr>
     <td>{{ p.pokedex_number }}</td>
-    <td>{{ p.name }}</td>
+    <td><a href="{{ url_for('pokemon_page', pokedex_number=p.pokedex_number) }}">{{ p.name }}</a></td>
     <td>{{ p.types }}</td>
     <td>{{ p.base_stat_total }}</td>
   </tr>
