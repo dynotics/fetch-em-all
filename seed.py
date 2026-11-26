@@ -1,8 +1,8 @@
 # Loads the full Pokédex from PokéAPI (https://pokeapi.co) into our tables. Run it right after
 # sql/create_tables.sql, in place of the Pokémon data in sql/insert_data.sql:
 #   python seed.py
-# So far it loads the generations, the types, the type chart, the abilities, every Pokémon
-# (default forms, with their types and abilities) and the evolutions.
+# It loads the generations, the types, the type chart, the abilities, every Pokémon (default
+# forms, with their types and abilities), the evolutions and the Part 2 sample trainers + teams.
 
 import json
 import pathlib
@@ -17,6 +17,7 @@ load_dotenv()  # same DB settings as the app
 
 API = "https://pokeapi.co/api/v2/"
 CACHE = pathlib.Path(__file__).parent / ".pokeapi_cache"
+PART2_DATA = pathlib.Path(__file__).parent / "sql" / "insert_data.sql"
 
 # Extra types the API lists that aren't one of the 18 a Pokémon can have
 SKIP_TYPES = {"unknown", "shadow", "stellar"}
@@ -224,6 +225,18 @@ def load_evolutions(cur):
     return len(rows)
 
 
+def load_sample_teams(cur):
+    # Puts the Part 2 sample trainers, teams and members back so there's something to demo (every
+    # Pokédex number they use is in the full data). Reads them from sql/insert_data.sql, so the
+    # sample accounts stay in one place.
+    text = PART2_DATA.read_text()
+    counts = []
+    for table in ("trainer", "team", "team_member"):
+        start = text.index(f"INSERT INTO {table} (")
+        counts.append(cur.execute(text[start:text.index(";", start)]))
+    return counts
+
+
 def main():
     with get_db() as conn, conn.cursor() as cur:
         # A database that already has data would hit duplicate keys
@@ -236,10 +249,12 @@ def main():
         ability_names = load_abilities(cur)
         pokemon = load_pokemon(cur, ability_names)
         evolutions = load_evolutions(cur)
+        trainers, teams, members = load_sample_teams(cur)
         conn.commit()
 
     print(f"Loaded {generations} generations, {types} types, {chart_rows} type chart rows, "
-          f"{len(set(ability_names.values()))} abilities, {pokemon} Pokémon and {evolutions} evolutions")
+          f"{len(set(ability_names.values()))} abilities, {pokemon} Pokémon, {evolutions} evolutions "
+          f"and {trainers} sample trainers with {teams} teams ({members} members)")
 
 
 if __name__ == "__main__":
