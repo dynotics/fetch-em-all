@@ -3,31 +3,15 @@
 
 import os
 
-import pymysql
 from dotenv import load_dotenv
 from flask import Flask, abort, flash, render_template, request
+
+from db import get_db
 
 load_dotenv()  # pulls the DB settings + SECRET_KEY out of .env
 
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
-
-
-def get_db():
-    # Fresh connection for each request where DictCursor hands rows back as dicts, so templates
-    # can use p.name
-    # Autocommit's off, so remember conn.commit() after any INSERT, UPDATE or DELETE. Which is
-    # also what lets a new team and its first Pokémon go in together as one transaction
-    # (teams can't be empty).
-    return pymysql.connect(
-        host=os.environ.get("DB_HOST", "localhost"),
-        port=int(os.environ.get("DB_PORT", "3306")),
-        user=os.environ.get("DB_USER", "root"),
-        password=os.environ.get("DB_PASSWORD", ""),
-        database=os.environ.get("DB_NAME", "pokedex"),
-        charset="utf8mb4",
-        cursorclass=pymysql.cursors.DictCursor,
-    )
 
 
 # An empty search shows everything, otherwise we match part of the name (or the exact
