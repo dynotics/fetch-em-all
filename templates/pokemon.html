@@ -40,8 +40,10 @@
       {% if e.pokedex_number == p.pokedex_number %}<b>{{ e.name }}</b>
       {% else %}<a href="{{ url_for('pokemon_page', pokedex_number=e.pokedex_number) }}">{{ e.name }}</a>{% endif %}
     </td>
-    {# method comes in as "level-up" (+ a min_level) or like "use-item: Thunder Stone" #}
-    <td>{% if e.min_level %}Level {{ e.min_level }}{% elif e.method %}{{ e.method.replace("use-item: ", "") | title }}{% endif %}</td>
+    {# method is "level-up" (maybe + a suffix like " (night)") when there's a min_level, otherwise
+       text like "use-item: Thunder Stone" or "knows Rollout", shown with a capital first letter #}
+    {% set how = e.method.replace("use-item: ", "") if e.method else "" %}
+    <td>{% if e.min_level %}Level {{ e.min_level }}{{ e.method.replace("level-up", "") }}{% else %}{{ how[:1] | upper }}{{ how[1:] }}{% endif %}</td>
   </tr>
   {% endfor %}
 </table>

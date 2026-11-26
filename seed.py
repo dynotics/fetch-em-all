@@ -1,8 +1,8 @@
 # Loads the full Pokédex from PokéAPI (https://pokeapi.co) into our tables. Run it right after
 # sql/create_tables.sql, in place of the Pokémon data in sql/insert_data.sql:
 #   python seed.py
-# So far it loads the generations, the types, the type chart, the abilities and every Pokémon
-# (default forms, with their types and abilities).
+# So far it loads the generations, the types, the type chart, the abilities, every Pokémon
+# (default forms, with their types and abilities) and the evolutions.
 
 import json
 import pathlib
@@ -25,6 +25,8 @@ SKIP_TYPES = {"unknown", "shadow", "stellar"}
 # fields we use
 SPECIES_FIELDS = ("id", "names", "generation", "varieties")
 POKEMON_FIELDS = ("height", "weight", "stats", "types", "abilities")
+
+GENDERS = {1: "female", 2: "male"}  # how evolution_details codes gender
 
 
 def fetch(path, keep=None):
@@ -151,6 +153,77 @@ def load_pokemon(cur, ability_names):
     return len(pokemon)
 
 
+def evolution_method(d):
+    # Turns an evolution_details entry into the Part 2 style: "level-up" (with min_level set),
+    # "use-item: Thunder Stone" or "friendship (day)", plus a few extras for the odd ones
+    trigger = d["trigger"]["name"]
+    suffix = ""
+    if d.get("time_of_day"):
+        suffix += f" ({d['time_of_day'].replace('-', ' ')})"  # "full-moon" for Ursaluna
+    if d.get("gender"):
+        suffix += f" ({GENDERS[d['gender']]})"
+
+    if d.get("min_level"):
+        # The Pokémon page shows these as "Level 16" plus the suffix, so they all start with level-up
+        return ("level-up in battle" if trigger == "in-battle-level-up" else "level-up") + suffix
+    if trigger == "use-item":
+        return f"use-item: {title(d['item']['name'])}" + suffix
+    if trigger == "trade":
+        if d.get("held_item"):
+            return f"trade: holding {title(d['held_item']['name'])}"
+        if d.get("trade_species"):
+            return f"trade: for {title(d['trade_species']['name'])}"
+        return "trade"
+    if trigger == "level-up":
+        parts = []
+        if d.get("min_happiness"):
+            parts.append("friendship")
+        if d.get("known_move"):
+            parts.append(f"knows {title(d['known_move']['name'])}")
+        if d.get("known_move_type"):
+            parts.append(f"knows a {title(d['known_move_type']['name'])} move")
+        if d.get("held_item"):
+            parts.append(f"holding {title(d['held_item']['name'])}")
+        if d.get("location"):
+            parts.append(f"at {title(d['location']['name'])}")
+        if d.get("party_species"):
+            parts.append(f"with {title(d['party_species']['name'])} in the party")
+        if d.get("min_steps"):
+            parts.append(f"after {d['min_steps']} steps")
+        return (" + ".join(parts) or "level-up") + suffix
+
+    # One-off triggers, like "three-critical-hits" (Sirfetch'd) or "use-move" (Annihilape)
+    text = trigger.replace("-", " ")
+    if d.get("used_move"):
+        text += f": {title(d['used_move']['name'])}"
+    if d.get("held_item"):
+        text += f" holding {title(d['held_item']['name'])}"
+    return text + suffix
+
+
+def load_evolutions(cur):
+    rows = []
+
+    def walk(node):
+        for kid in node["evolves_to"]:
+            details = kid["evolution_details"]
+            # Some evolutions list a method per game (Leafeon has 8) and the API marks the default
+            d = next((x for x in details if x.get("is_default")), details[0] if details else None)
+            # PokéAPI puts Manaphy under Phione with no details, but neither one evolves into
+            # the other
+            if d:
+                rows.append((url_id(kid["species"]["url"]), url_id(node["species"]["url"]),
+                             evolution_method(d)[:40], d.get("min_level")))  # method is VARCHAR(40)
+            walk(kid)
+
+    for c in fetch("evolution-chain/?limit=1000")["results"]:
+        walk(fetch(f"evolution-chain/{url_id(c['url'])}")["chain"])
+    cur.executemany(
+        "INSERT INTO evolution (to_pokedex, from_pokedex, method, min_level) VALUES (%s, %s, %s, %s)", rows
+    )
+    return len(rows)
+
+
 def main():
     with get_db() as conn, conn.cursor() as cur:
         # A database that already has data would hit duplicate keys
@@ -162,10 +235,11 @@ def main():
         types, chart_rows = load_types(cur)
         ability_names = load_abilities(cur)
         pokemon = load_pokemon(cur, ability_names)
+        evolutions = load_evolutions(cur)
         conn.commit()
 
     print(f"Loaded {generations} generations, {types} types, {chart_rows} type chart rows, "
-          f"{len(set(ability_names.values()))} abilities and {pokemon} Pokémon")
+          f"{len(set(ability_names.values()))} abilities, {pokemon} Pokémon and {evolutions} evolutions")
 
 
 if __name__ == "__main__":
