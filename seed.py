@@ -1,7 +1,7 @@
 # Loads the full Pokédex from PokéAPI (https://pokeapi.co) into our tables. Run it right after
 # sql/create_tables.sql, in place of the Pokémon data in sql/insert_data.sql:
 #   python seed.py
-# So far it loads the generations, the types and the type chart.
+# So far it loads the generations, the types, the type chart and the abilities.
 
 import json
 import pathlib
@@ -41,6 +41,13 @@ def title(slug):
     return slug.replace("-", " ").title()
 
 
+def english(entries, key):
+    # The API's text comes as a list with an entry per language (and per game for in-game text,
+    # oldest first, so the last English one is the newest)
+    texts = [e[key] for e in entries if e["language"]["name"] == "en"]
+    return texts[-1] if texts else None
+
+
 def load_generations(cur):
     rows = []
     for g in fetch("generation/?limit=100")["results"]:
@@ -69,6 +76,28 @@ def load_types(cur):
     return len(names), len(chart)
 
 
+def load_abilities(cur):
+    rows, seen = [], set()
+    for a in fetch("ability/?limit=1000")["results"]:
+        data = fetch(f"ability/{a['name']}")
+        if not data["is_main_series"]:  # spin-off games only
+            continue
+        name = english(data["names"], "name") or title(data["name"])
+        # A few abilities share an English name (As One has a Glastrier and a Spectrier version)
+        # and ability_name is the key, so the first one wins
+        if name.casefold() in seen:
+            continue
+        seen.add(name.casefold())
+
+        # The in-game text reads plainer than short_effect (battle math like "1.5x damage at 1/3
+        # max HP"). split() + join tidies the line breaks older games' text has.
+        text = english(data["flavor_text_entries"], "flavor_text") or english(data["effect_entries"], "short_effect")
+        rows.append((name, " ".join(text.split()) if text else None))
+
+    cur.executemany("INSERT INTO ability (ability_name, description) VALUES (%s, %s)", rows)
+    return len(rows)
+
+
 def main():
     with get_db() as conn, conn.cursor() as cur:
         # A database that already has data would just hit duplicate keys
@@ -78,9 +107,11 @@ def main():
 
         generations = load_generations(cur)
         types, chart_rows = load_types(cur)
+        abilities = load_abilities(cur)
         conn.commit()
 
-    print(f"Loaded {generations} generations, {types} types and {chart_rows} type chart rows")
+    print(f"Loaded {generations} generations, {types} types, {chart_rows} type chart rows "
+          f"and {abilities} abilities")
 
 
 if __name__ == "__main__":
