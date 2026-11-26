@@ -5,7 +5,7 @@ import os
 
 import pymysql
 from dotenv import load_dotenv
-from flask import Flask, abort, render_template, request
+from flask import Flask, abort, flash, render_template, request
 
 load_dotenv()  # pulls the DB settings + SECRET_KEY out of .env
 
@@ -32,12 +32,18 @@ def get_db():
 
 # An empty search shows everything, otherwise we match part of the name (or the exact
 # Pokédex number if it's all digits)
+# A blank filter gets skipped. The type filter goes through EXISTS instead of filtering pt,
+# or a dual type would lose its other type from the GROUP_CONCAT.
 SEARCH_SQL = """
     SELECT p.pokedex_number, p.name, p.base_stat_total,
            GROUP_CONCAT(pt.type_name ORDER BY pt.type_slot SEPARATOR '/') AS types
     FROM pokemon p
     JOIN pokemon_type pt ON pt.pokedex_number = p.pokedex_number
-    WHERE %s = '' OR p.name LIKE %s OR p.pokedex_number = %s
+    WHERE (%s = '' OR p.name LIKE %s OR p.pokedex_number = %s)
+      AND (%s = '' OR EXISTS (SELECT 1 FROM pokemon_type x
+                              WHERE x.pokedex_number = p.pokedex_number AND x.type_name = %s))
+      AND (%s IS NULL OR p.gen_number = %s)
+      AND (%s IS NULL OR p.base_stat_total >= %s)
     GROUP BY p.pokedex_number, p.name, p.base_stat_total
     ORDER BY p.pokedex_number
 """
@@ -49,12 +55,37 @@ def index():
     # isdecimal() over isdigit() since int() chokes on any chars like "²". Text searches get None
     # here, and = NULL never matches so they skip the number check.
     number = int(q) if q.isdecimal() else None
+    type_name = request.args.get("type", "")
+    gen = request.args.get("gen", "")
+    min_bst = request.args.get("min_bst", "").strip()
 
     with get_db() as conn, conn.cursor() as cur:
-        cur.execute(SEARCH_SQL, (q, f"%{q}%", number))
+        # The dropdown lists double as the valid values, so a hand-edited URL can't filter on a
+        # type or generation that doesn't exist
+        cur.execute("SELECT type_name FROM type ORDER BY type_name")
+        types = [row["type_name"] for row in cur.fetchall()]
+        cur.execute("SELECT gen_number, region FROM generation ORDER BY gen_number")
+        gens = cur.fetchall()
+
+        if type_name and type_name not in types:
+            flash("That type doesn't exist.")
+            type_name = ""
+        gen_number = int(gen) if gen.isdecimal() and len(gen) <= 3 else None
+        if gen and gen_number not in [g["gen_number"] for g in gens]:
+            flash("That generation doesn't exist.")
+            gen_number = None
+        # 4 digits is plenty since a base stat total tops out at 1530 (6 stats x 255)
+        bst = int(min_bst) if min_bst.isdecimal() and len(min_bst) <= 4 else None
+        if min_bst and bst is None:
+            flash("Minimum base stat total has to be a whole number.")
+            min_bst = ""
+
+        cur.execute(SEARCH_SQL, (q, f"%{q}%", number, type_name, type_name,
+                                 gen_number, gen_number, bst, bst))
         pokemon = cur.fetchall()
 
-    return render_template("index.html", pokemon=pokemon, q=q)
+    return render_template("index.html", pokemon=pokemon, q=q, types=types, gens=gens,
+                           type_name=type_name, gen_number=gen_number, min_bst=min_bst)
 
 
 # Types come from a subquery (the same "Fire/Flying" string as the search), so p.* doesn't

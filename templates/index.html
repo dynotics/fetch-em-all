@@ -4,6 +4,15 @@
 <h1>Pokédex</h1>
 <form method="get" action="{{ url_for('index') }}">
   <input name="q" value="{{ q }}" placeholder="Name or Pokédex number">
+  <select name="type">
+    <option value="">Any type</option>
+    {% for t in types %}<option {% if t == type_name %}selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  <select name="gen">
+    <option value="">Any generation</option>
+    {% for g in gens %}<option value="{{ g.gen_number }}" {% if g.gen_number == gen_number %}selected{% endif %}>Generation {{ g.gen_number }} ({{ g.region }})</option>{% endfor %}
+  </select>
+  <input name="min_bst" value="{{ min_bst }}" placeholder="Minimum base stat total">
   <button type="submit">Search</button>
 </form>
 
@@ -20,6 +29,6 @@
   {% endfor %}
 </table>
 {% else %}
-<p>No Pokémon match "{{ q }}".</p>
+<p>No Pokémon match{% if q %} "{{ q }}"{% endif %}.</p>
 {% endif %}
 {% endblock %}
