@@ -4,7 +4,7 @@
 import os
 
 from dotenv import load_dotenv
-from flask import Flask, abort, flash, render_template, request
+from flask import Flask, abort, flash, g, render_template, request
 
 from auth import auth_bp
 from db import get_db
@@ -34,6 +34,18 @@ SEARCH_SQL = """
     ORDER BY p.pokedex_number
 """
 
+# The logged-in trainer's teams for their home page. Size is a LEFT JOIN count like Part 2
+# query 2, and the rating comes from the team_rating view (out of 100, capped at 99).
+TEAMS_SQL = """
+    SELECT t.team_name, t.created_date, COUNT(tm.slot) AS size, r.rating
+    FROM team t
+    JOIN team_rating r ON r.username = t.username AND r.team_name = t.team_name
+    LEFT JOIN team_member tm ON tm.username = t.username AND tm.team_name = t.team_name
+    WHERE t.username = %s
+    GROUP BY t.team_name, t.created_date, r.rating
+    ORDER BY t.team_name
+"""
+
 
 @app.route("/")
 def index():
@@ -59,7 +71,7 @@ def index():
             flash("That type doesn't exist.")
             type_name = ""
         gen_number = int(gen) if gen.isdecimal() and len(gen) <= 3 else None
-        if gen and gen_number not in [g["gen_number"] for g in gens]:
+        if gen and gen_number not in [row["gen_number"] for row in gens]:
             flash("That generation doesn't exist.")
             gen_number = None
         # 4 digits is plenty since a base stat total tops out at 1530 (6 stats x 255)
@@ -72,7 +84,15 @@ def index():
                                  gen_number, gen_number, bst, bst))
         pokemon = cur.fetchall()
 
-    return render_template("index.html", pokemon=pokemon, q=q, types=types, gens=gens,
+        # Guests and trainers get separate home pages (the spec wants one per kind of user), and
+        # a trainer's has their teams above the search
+        teams = []
+        if g.user:
+            cur.execute(TEAMS_SQL, (g.user["username"],))
+            teams = cur.fetchall()
+
+    page = "home.html" if g.user else "index.html"
+    return render_template(page, teams=teams, pokemon=pokemon, q=q, types=types, gens=gens,
                            type_name=type_name, gen_number=gen_number, min_bst=min_bst)
 
 
