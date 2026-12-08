@@ -1,6 +1,7 @@
 # Fetch 'Em All: the Flask app for our Pokédex + team builder!
 # Run with: flask --app app run --debug --port 5001
 
+import math
 import os
 
 import pymysql
@@ -35,6 +36,16 @@ SEARCH_SQL = """
     ORDER BY p.pokedex_number
 """
 
+# How many Pokémon the search matches in all, which sets how many pages there are. Counting the
+# search's own rows keeps the total in step with what the pages show.
+COUNT_SQL = "SELECT COUNT(*) AS total FROM (" + SEARCH_SQL + ") AS matches"
+
+# Just one page of the search. OFFSET skips the pages before it.
+PAGE_SQL = SEARCH_SQL + "LIMIT %s OFFSET %s"
+
+# Sizes for the "Showing [20] Pokémon per page" picker. The first one's the default.
+PER_PAGE_OPTIONS = (20, 40, 60)
+
 # The logged-in trainer's teams for their home page. Size is a LEFT JOIN count like Part 2
 # query 2, and the rating comes from the team_rating view (out of 100, capped at 99).
 TEAMS_SQL = """
@@ -48,6 +59,20 @@ TEAMS_SQL = """
 """
 
 
+# The page links under the grid: the first and last pages plus the ones next to the current page,
+# with None marking a gap (shown as "...")
+def page_numbers(page, last):
+    shown = sorted(n for n in {1, page - 1, page, page + 1, last} if 1 <= n <= last)
+    links = []
+    for n in shown:
+        if links and n - links[-1] == 2:
+            links.append(n - 1)  # no point hiding a single page behind "..."
+        elif links and n - links[-1] > 2:
+            links.append(None)
+        links.append(n)
+    return links
+
+
 @app.route("/")
 def index():
     q = request.args.get("q", "").strip()
@@ -59,6 +84,12 @@ def index():
     type_name = request.args.get("type", "")
     gen = request.args.get("gen", "")
     min_bst = request.args.get("min_bst", "").strip()
+    # Our own links set these, so a bad value (from a hand-edited URL) quietly falls back instead
+    # of flashing. type=int hands back the default whenever int() fails.
+    page = max(request.args.get("page", 1, type=int), 1)
+    per = request.args.get("per", PER_PAGE_OPTIONS[0], type=int)
+    if per not in PER_PAGE_OPTIONS:
+        per = PER_PAGE_OPTIONS[0]
 
     with get_db() as conn, conn.cursor() as cur:
         # The dropdown lists double as the valid values, so a hand-edited URL can't filter on a
@@ -81,8 +112,13 @@ def index():
             flash("Minimum base stat total has to be a whole number.")
             min_bst = ""
 
-        cur.execute(SEARCH_SQL, (q, f"%{q}%", number, type_name, type_name,
-                                 gen_number, gen_number, bst, bst))
+        filters = (q, f"%{q}%", number, type_name, type_name, gen_number, gen_number, bst, bst)
+        cur.execute(COUNT_SQL, filters)
+        total = cur.fetchone()["total"]
+        # A page past the end (an old link, or a search with fewer results) shows the last page
+        last_page = max(1, math.ceil(total / per))
+        page = min(page, last_page)
+        cur.execute(PAGE_SQL, filters + (per, (page - 1) * per))
         pokemon = cur.fetchall()
 
         # Guests and trainers get separate home pages (the spec wants one per kind of user), and
@@ -92,9 +128,19 @@ def index():
             cur.execute(TEAMS_SQL, (g.user["username"],))
             teams = cur.fetchall()
 
-    page = "home.html" if g.user else "index.html"
-    return render_template(page, teams=teams, pokemon=pokemon, q=q, types=types, gens=gens,
-                           type_name=type_name, gen_number=gen_number, min_bst=min_bst)
+    # The search + filters in use, so the page links and per-page picker carry them over (blank
+    # ones are left out to keep the URLs short)
+    args = {name: value for name, value in [("q", q), ("type", type_name), ("gen", gen_number),
+                                            ("min_bst", min_bst)] if value}
+    if per != PER_PAGE_OPTIONS[0]:
+        args["per"] = per
+
+    template = "home.html" if g.user else "index.html"
+    return render_template(template, teams=teams, pokemon=pokemon, q=q, types=types, gens=gens,
+                           type_name=type_name, gen_number=gen_number, min_bst=min_bst,
+                           total=total, page=page, last_page=last_page,
+                           page_links=page_numbers(page, last_page), per=per,
+                           per_options=PER_PAGE_OPTIONS, args=args)
 
 
 # Types come from a subquery (the same "Fire/Flying" string as the search), so p.* doesn't

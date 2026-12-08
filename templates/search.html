@@ -1,7 +1,9 @@
 {# The Pokédex search bar + results grid, shared by the guest and trainer home pages #}
 {# How many filters are in use, for the "Filters (2)" button #}
 {% set active = [type_name, gen_number, min_bst] | select | list | length %}
-<form method="get" action="{{ url_for('index') }}" class="toolbar">
+<form method="get" action="{{ url_for('index') }}" class="toolbar" id="search">
+  {# Keeps a bigger page size through a new search #}
+  {% if per != per_options[0] %}<input type="hidden" name="per" value="{{ per }}">{% endif %}
   <label class="searchbox">
     <svg class="icon"><use href="#i-search"/></svg>
     <input name="q" value="{{ q }}" placeholder="Name or Pokédex number" aria-label="Name or Pokédex number">
@@ -43,6 +45,41 @@
   </a>
   {% endfor %}
 </div>
+
+{% if total > per_options[0] %}
+{# The page links keep the search + filters (args), and #search jumps past a trainer's teams #}
+<div class="pager">
+  {% if last_page > 1 %}
+  <nav class="pages" aria-label="Pages">
+    {% if page > 1 %}
+    <a class="step" href="{{ url_for('index', page=page - 1, _anchor='search', **args) }}" rel="prev"><svg class="icon"><use href="#i-left"/></svg> Prev</a>
+    {% else %}
+    <span class="step off"><svg class="icon"><use href="#i-left"/></svg> Prev</span>
+    {% endif %}
+    {% for n in page_links %}
+      {% if n is none %}<span class="gap">...</span>
+      {% elif n == page %}<span class="current" aria-current="page">{{ n }}</span>
+      {% else %}<a href="{{ url_for('index', page=n, _anchor='search', **args) }}">{{ n }}</a>{% endif %}
+    {% endfor %}
+    {% if page < last_page %}
+    <a class="step" href="{{ url_for('index', page=page + 1, _anchor='search', **args) }}" rel="next">Next <svg class="icon"><use href="#i-right"/></svg></a>
+    {% else %}
+    <span class="step off">Next <svg class="icon"><use href="#i-right"/></svg></span>
+    {% endif %}
+  </nav>
+  {% endif %}
+  {# A new size starts back on page 1, since the old page number would point somewhere else #}
+  <form method="get" action="{{ url_for('index', _anchor='search') }}" class="per-page">
+    {% for name, value in args.items() if name != "per" %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <label>Showing
+      <select name="per" onchange="this.form.submit()">
+        {% for n in per_options %}<option {% if n == per %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select>
+      Pokémon per page</label>
+    <noscript><button type="submit">Go</button></noscript>
+  </form>
+</div>
+{% endif %}
 {% else %}
 <p class="empty">No Pokémon match{% if q %} "{{ q }}"{% endif %}.</p>
 {% endif %}

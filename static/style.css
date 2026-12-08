@@ -23,8 +23,8 @@ a { color: var(--blue); }
 
 /* The pixel frame is one shadow per side, a "pixel" thick, which leaves the corners notched.
    --edge sets its color and --drop adds a hard shadow (or an inset bevel) on top. */
-.card, .flash, nav a, .to-top, .searchbox, .filters summary, .dropdown, .type, input, select,
-button, table {
+.card, .flash, header nav a, .to-top, .searchbox, .filters summary, .dropdown, .type, input, select,
+button, table, .pages a, .pages .current, .pages .off {
   --frame: 0 calc(-1 * var(--px)) 0 var(--edge, var(--ink)), 0 var(--px) 0 var(--edge, var(--ink)),
            calc(-1 * var(--px)) 0 0 var(--edge, var(--ink)), var(--px) 0 0 var(--edge, var(--ink));
   box-shadow: var(--frame), var(--drop, 0 0 #0000);
@@ -46,11 +46,11 @@ header { position: sticky; top: 0; z-index: 10; padding: 18px 24px 16px; text-al
                       -3px 3px #2a75bb, 3px -3px #2a75bb, -3px -3px #2a75bb, 3px 7px #1b4b80,
                       -3px 7px #1b4b80, 0 7px #1b4b80; }
 .brand:hover { animation: hop .3s steps(1); }
-nav { position: absolute; top: 50%; right: max(24px, calc((100% - 1040px) / 2 + 24px));
-      transform: translateY(-50%); display: flex; gap: 16px; align-items: center; }
-nav a { padding: 4px 10px; background: #fff; color: var(--ink); text-decoration: none; }
-nav a:hover { background: var(--yellow); }
-nav .user { color: var(--muted); }
+header nav { position: absolute; top: 50%; right: max(24px, calc((100% - 1040px) / 2 + 24px));
+             transform: translateY(-50%); display: flex; gap: 16px; align-items: center; }
+header nav a { padding: 4px 10px; background: #fff; color: var(--ink); text-decoration: none; }
+header nav a:hover { background: var(--yellow); }
+header nav .user { color: var(--muted); }
 
 main { max-width: 1040px; margin: 0 auto; padding: 8px 24px 96px; }
 h1 { font-size: 37.333px; margin: 16px 0; }
@@ -60,6 +60,10 @@ h2 { font-size: 28px; margin: 44px 0 12px; }
 
 input, select, button { font: inherit; padding: 7px 10px; background: #fff; color: var(--ink); }
 input:focus, select:focus { outline: none; --edge: var(--blue); }
+/* Selects swap the browser's smooth arrow for the pixel one from the icon sheet (as a data URL since
+   a background can't <use> a symbol) */
+select { appearance: none; padding-right: 34px; cursor: pointer;
+         background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4' shape-rendering='crispEdges'%3E%3Cpath fill='%231d2330' d='M0 0h2v1h-2zM5 0h2v1h-2zM1 1h2v1h-2zM4 1h2v1h-2zM2 2h3v1h-3zM3 3h1v1h-1z'/%3E%3C/svg%3E") no-repeat right 10px center / 14px 8px; }
 /* Buttons get a darker inner edge on the bottom + right like old game menus, and sink 2px when
    pressed */
 button { --edge: #234a9e; --drop: inset -3px -3px 0 rgb(0 0 0 / .22); padding: 7px 16px; background: var(--blue);
@@ -69,7 +73,8 @@ button:active { transform: translateY(2px); --drop: inset 3px 3px 0 rgb(0 0 0 / 
 button.danger { --edge: #8f2a24; background: var(--red); }
 button.danger:hover { background: #e4554d; }
 
-.toolbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 8px var(--px) 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 8px var(--px) 0;
+           scroll-margin-top: 112px; }
 .searchbox { display: flex; flex: 0 1 340px; align-items: center; gap: 10px; padding: 0 12px; background: #fff;
              color: var(--muted); }
 .searchbox input { flex: 1; min-width: 0; padding: 9px 0; background: none; box-shadow: none; }
@@ -106,6 +111,23 @@ button.danger:hover { background: #e4554d; }
 .card:hover .name .icon, .card:focus-visible .name .icon { visibility: visible; }
 .types { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .total { color: #8d96ab; }
+
+/* Page links under the grid, laid out like the mockup. The current page is the yellow box, and the
+   rest lift on hover like the cards. */
+.pager { display: grid; justify-items: center; gap: 22px; margin-top: 72px; }
+.pages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; }
+.pages a, .pages .current, .pages .off { min-width: 38px; padding: 4px 10px; text-align: center; color: var(--ink);
+                                        text-decoration: none; background: #fff; transition: transform .1s steps(2); }
+.pages a:hover, .pages a:focus-visible { --drop: 0 4px 0 rgb(29 35 48 / .25); transform: translateY(-4px); outline: none; }
+.pages a:focus-visible { --edge: var(--blue); }
+.pages .current { --edge: #a17800; background: var(--yellow); }
+.pages .off { --edge: #bdb8d6; color: #a3a8b8; background: rgb(255 255 255 / .5); }
+.step { display: inline-flex; align-items: center; gap: 8px; }
+.step .icon { width: 8px; height: 14px; }
+/* The dots sit on the baseline, so they're drawn bigger and bumped up to the middle like the mockup's */
+.gap { font-size: 28px; line-height: 1; transform: translateY(-7px); }
+.per-page { color: var(--muted); }
+.per-page select { margin: 0 8px; padding: 2px 30px 2px 8px; }
 
 /* Type badges in the old GBA colors, framed in a darker shade of the same color */
 .type { --px: 2px; --edge: color-mix(in srgb, var(--t) 65%, #000); display: inline-block; padding: 1px 8px;
@@ -148,7 +170,13 @@ td button { padding: 3px 12px; }
 
 @media (max-width: 720px) {
   .brand { font-size: 37.333px; letter-spacing: 2px; }
-  nav { position: static; transform: none; justify-content: center; margin-top: 14px; }
+  header nav { position: static; transform: none; justify-content: center; margin-top: 14px; }
+  .toolbar { scroll-margin-top: 140px; }  /* the header's taller here with the nav under the name */
+  /* Prev + Next drop under the numbers (the empty full-width ::before forces the line break) so the
+     numbers still fit on one row on a phone */
+  .pages { gap: 10px; }
+  .pages::before { content: ""; flex-basis: 100%; order: 1; }
+  .step { order: 2; }
 }
 /* No motion for anyone who turned it off. The header + back-to-top button get their scrolled look
    up front since that came from an animation too. */
