@@ -14,7 +14,7 @@
     <td>
       <form method="post" action="{{ url_for('delete_team') }}" onsubmit="return confirm('Delete this team?')">
         <input type="hidden" name="team_name" value="{{ t.team_name }}">
-        <button type="submit">Delete</button>
+        <button type="submit" class="danger">Delete</button>
       </form>
     </td>
   </tr>

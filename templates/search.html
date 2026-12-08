@@ -1,30 +1,48 @@
-{# The Pokédex search form + results, shared by the guest and trainer home pages #}
-<form method="get" action="{{ url_for('index') }}">
-  <input name="q" value="{{ q }}" placeholder="Name or Pokédex number">
-  <select name="type">
-    <option value="">Any type</option>
-    {% for t in types %}<option {% if t == type_name %}selected{% endif %}>{{ t }}</option>{% endfor %}
-  </select>
-  <select name="gen">
-    <option value="">Any generation</option>
-    {% for gen in gens %}<option value="{{ gen.gen_number }}" {% if gen.gen_number == gen_number %}selected{% endif %}>Generation {{ gen.gen_number }} ({{ gen.region }})</option>{% endfor %}
-  </select>
-  <input name="min_bst" value="{{ min_bst }}" placeholder="Minimum base stat total">
+{# The Pokédex search bar + results grid, shared by the guest and trainer home pages #}
+{# How many filters are in use, for the "Filters (2)" button #}
+{% set active = [type_name, gen_number, min_bst] | select | list | length %}
+<form method="get" action="{{ url_for('index') }}" class="toolbar">
+  <label class="searchbox">
+    <svg class="icon"><use href="#i-search"/></svg>
+    <input name="q" value="{{ q }}" placeholder="Name or Pokédex number" aria-label="Name or Pokédex number">
+  </label>
+  <details class="filters">
+    <summary>Filters ({{ active }}) <svg class="icon"><use href="#i-down"/></svg></summary>
+    <div class="dropdown">
+      <label>Type
+        <select name="type">
+          <option value="">Any type</option>
+          {% for t in types %}<option {% if t == type_name %}selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Generation
+        <select name="gen">
+          <option value="">Any generation</option>
+          {% for gen in gens %}<option value="{{ gen.gen_number }}" {% if gen.gen_number == gen_number %}selected{% endif %}>Generation {{ gen.gen_number }} ({{ gen.region }})</option>{% endfor %}
+        </select>
+      </label>
+      <label>Min Base Stat Total
+        <input name="min_bst" value="{{ min_bst }}" inputmode="numeric">
+      </label>
+      <button type="submit">Apply</button>
+    </div>
+  </details>
   <button type="submit">Search</button>
 </form>
 
 {% if pokemon %}
-<table>
-  <tr><th>#</th><th>Name</th><th>Types</th><th>Base stat total</th></tr>
+<div class="grid">
   {% for p in pokemon %}
-  <tr>
-    <td>{{ p.pokedex_number }}</td>
-    <td><a href="{{ url_for('pokemon_page', pokedex_number=p.pokedex_number) }}">{{ p.name }}</a></td>
-    <td>{{ p.types }}</td>
-    <td>{{ p.base_stat_total }}</td>
-  </tr>
+  {# --i staggers each card's pop-in. The sprite's a 96px PNG that the CSS blows up 2x. #}
+  <a class="card" href="{{ url_for('pokemon_page', pokedex_number=p.pokedex_number) }}" style="--i: {{ loop.index0 % 20 }}">
+    <img class="sprite" src="{{ url_for('static', filename='sprites/%d.png' % p.pokedex_number) }}" alt="" width="96" height="96" loading="lazy">
+    <span class="num">#{{ "%03d" | format(p.pokedex_number) }}</span>
+    <span class="name">{{ p.name }} <svg class="icon"><use href="#i-arrow"/></svg></span>
+    <span class="types">{% for t in p.types.split("/") %}<span class="type t-{{ t }}">{{ t }}</span>{% endfor %}</span>
+    <span class="total">Total: {{ p.base_stat_total }}</span>
+  </a>
   {% endfor %}
-</table>
+</div>
 {% else %}
-<p>No Pokémon match{% if q %} "{{ q }}"{% endif %}.</p>
+<p class="empty">No Pokémon match{% if q %} "{{ q }}"{% endif %}.</p>
 {% endif %}
