@@ -62,6 +62,10 @@ def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if g.get("user") is None:
+            # Only a GET can be replayed after login: a form POST's URL is POST-only, so
+            # following it back would be a 405
+            if request.method != "GET":
+                return redirect(url_for("auth.login"))
             target = request.full_path if request.query_string else request.path
             return redirect(url_for("auth.login", next=target))
         return view(*args, **kwargs)
