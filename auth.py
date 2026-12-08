@@ -1,12 +1,13 @@
-# Accounts + permissions for Fetch 'Em All (Ryan Gao): register, log in + log out, plus the
-# login_required and owner_required checks the team pages use
+# Accounts for Fetch 'Em All (Ryan Gao): register, log in + log out, the per-request trainer
+# lookup, and the login_required check the team routes use (each route checks team ownership in
+# its own query)
 
 import os
 from datetime import date
 from functools import wraps
 
 import pymysql
-from flask import (Blueprint, abort, flash, g, redirect, render_template,
+from flask import (Blueprint, flash, g, redirect, render_template,
                    request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -70,43 +71,6 @@ def login_required(view):
             return redirect(url_for("auth.login", next=target))
         return view(*args, **kwargs)
     return wrapped
-
-
-def user_owns_team(owner, team_name):
-    # True only if the team exists and belongs to the logged-in trainer
-    if g.get("user") is None:
-        return False
-    with get_db().cursor() as cur:
-        cur.execute(
-            "SELECT username FROM team WHERE username = %s AND team_name = %s",
-            (owner, team_name),
-        )
-        team = cur.fetchone()
-    return team is not None and team["username"] == g.user["username"]
-
-
-def owner_required(owner_arg="username", team_arg="team_name"):
-    # Only the team's owner gets through: 404 if the team doesn't exist, 403 if it's someone
-    # else's. owner_arg + team_arg are the URL variables that name the team.
-    def decorator(view):
-        @wraps(view)
-        @login_required
-        def wrapped(*args, **kwargs):
-            owner = kwargs.get(owner_arg)
-            team_name = kwargs.get(team_arg)
-            with get_db().cursor() as cur:
-                cur.execute(
-                    "SELECT username FROM team WHERE username = %s AND team_name = %s",
-                    (owner, team_name),
-                )
-                team = cur.fetchone()
-            if team is None:
-                abort(404)
-            if team["username"] != g.user["username"]:
-                abort(403)
-            return view(*args, **kwargs)
-        return wrapped
-    return decorator
 
 
 def _safe_next(target):
@@ -195,7 +159,7 @@ def login():
             try:
                 ok = check_password_hash(trainer["password_hash"], password)
             except ValueError:
-                ok = False   # not a werkzeug hash (e.g. the sample data's placeholders)
+                ok = False   # not a werkzeug hash (e.g. an old bcrypt-format placeholder)
 
         # Same message for a wrong username or a wrong password
         if not ok:
