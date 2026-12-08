@@ -9,6 +9,15 @@
 <body>
   <header>
     <a class="brand" href="{{ url_for('index') }}">Fetch 'Em All</a>
+    <nav>
+      {% if g.user %}
+        <span class="user">{{ g.user.username }}</span>
+        <a href="{{ url_for('auth.logout') }}">Log out</a>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Log in</a>
+        <a href="{{ url_for('auth.register') }}">Register</a>
+      {% endif %}
+    </nav>
   </header>
   <main>
     {% for message in get_flashed_messages() %}
