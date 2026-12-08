@@ -7,3 +7,5 @@ main { padding: 24px; max-width: 900px; }
 table { border-collapse: collapse; margin-top: 16px; }
 th, td { border: 1px solid #ccc; padding: 6px 12px; text-align: left; }
 .flash { background: #fde8e8; padding: 8px 12px; }
+td form { margin: 0; }
+.new-team { margin-top: 16px; }
