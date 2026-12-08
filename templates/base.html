@@ -7,23 +7,23 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<header class="nav">
-  <a class="brand" href="{{ url_for('home') }}">Fetch 'Em All</a>
-  <a href="{{ url_for('pokedex.pokedex') }}">Pokédex</a>
-  {% if session.user_id %}
-    <a href="{{ url_for('teams.my_teams') }}">My Teams</a>
-    <span class="spacer"></span>
-    <span class="muted">{{ session.username }}</span>
-    <a href="{{ url_for('auth.logout') }}">Log out</a>
-  {% else %}
-    <span class="spacer"></span>
-    <a href="{{ url_for('auth.login') }}">Log in</a>
-    <a href="{{ url_for('auth.register') }}">Register</a>
-  {% endif %}
-</header>
-<main>
-  {% for msg in get_flashed_messages() %}<div class="flash">{{ msg }}</div>{% endfor %}
-  {% block content %}{% endblock %}
-</main>
+  <header>
+    <a class="brand" href="{{ url_for('index') }}">Fetch 'Em All</a>
+    <nav>
+      {% if g.user %}
+        <span class="user">{{ g.user.username }}</span>
+        <a href="{{ url_for('auth.logout') }}">Log out</a>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Log in</a>
+        <a href="{{ url_for('auth.register') }}">Register</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main>
+    {% for message in get_flashed_messages() %}
+      <p class="flash">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
 </body>
 </html>

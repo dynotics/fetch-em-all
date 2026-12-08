@@ -1,13 +1,35 @@
 {% extends "base.html" %}
+
 {% block content %}
-<h1>Fetch 'Em All</h1>
-<p>{{ counts.pokemon }} Pokémon · {{ counts.users }} trainers · {{ counts.public_teams }} public teams</p>
-<p><a class="btn" href="{{ url_for('pokedex.pokedex') }}">Browse the Pokédex</a>
-   {% if session.user_id %}<a class="btn" href="{{ url_for('teams.my_teams') }}">Build a team</a>{% endif %}</p>
-{% if recent %}
-<h2>Recent public teams</h2>
-<ul>{% for t in recent %}
-  <li><a href="{{ url_for('teams.team_page', team_id=t.team_id) }}">{{ t.team_name }}</a> by {{ t.username }}</li>
-{% endfor %}</ul>
+<h1>My teams</h1>
+{% if teams %}
+<table>
+  <tr><th>Team</th><th>Pokémon</th><th>Rating</th><th>Created</th><th></th></tr>
+  {% for t in teams %}
+  <tr>
+    <td>{{ t.team_name }}</td>
+    <td>{{ t.size }}</td>
+    <td>{{ t.rating }}</td>
+    <td>{{ t.created_date }}</td>
+    <td>
+      <form method="post" action="{{ url_for('delete_team') }}" onsubmit="return confirm('Delete this team?')">
+        <input type="hidden" name="team_name" value="{{ t.team_name }}">
+        <button type="submit">Delete</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No teams.</p>
 {% endif %}
+
+<form method="post" action="{{ url_for('create_team') }}" class="new-team">
+  <input name="team_name" maxlength="50" placeholder="Team name" required>
+  <input name="pokemon" placeholder="First Pokémon (name or number)" required>
+  <button type="submit">Create team</button>
+</form>
+
+<h2>Pokédex</h2>
+{% include "search.html" %}
 {% endblock %}

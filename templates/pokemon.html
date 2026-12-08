@@ -1,80 +1,58 @@
 {% extends "base.html" %}
-{% from "macros.html" import type_badges, type_badge %}
-{% block title %}{{ mon.name }} · Fetch 'Em All{% endblock %}
+
 {% block content %}
-<p class="pager">
-  {% if nav.prev %}<a href="{{ url_for('pokedex.pokemon', dex_no=nav.prev) }}">← Previous</a>{% endif %}
-  {% if nav.next %}<a href="{{ url_for('pokedex.pokemon', dex_no=nav.next) }}">Next →</a>{% endif %}
-</p>
-<h1>#{{ '%03d' % mon.dex_no }} {{ mon.name }}</h1>
-<p>{{ type_badges(mon.types) }} <span class="muted">Gen {{ mon.generation }} · {{ mon.height_m }} m · {{ mon.weight_kg }} kg</span></p>
+<h1>#{{ p.pokedex_number }} {{ p.name }}</h1>
+<table>
+  <tr><th>Types</th><td>{{ p.types }}</td></tr>
+  <tr><th>Generation</th><td>{{ p.gen_number }} ({{ p.region }})</td></tr>
+  <tr><th>Height</th><td>{{ p.height }} m</td></tr>
+  <tr><th>Weight</th><td>{{ p.weight }} kg</td></tr>
+</table>
 
-<div class="grid">
-<section class="card">
-  <h2>Base stats</h2>
-  {% for label, key in [('HP','hp'),('Attack','attack'),('Defense','defense'),('Sp. Atk','sp_attack'),('Sp. Def','sp_defense'),('Speed','speed')] %}
-  <div class="stat"><span>{{ label }}</span><b>{{ mon[key] }}</b>
-    <div class="bar"><div style="width: {{ [mon[key] / 2.55, 100] | min }}%"></div></div></div>
-  {% endfor %}
-  <div class="stat total"><span>Total</span><b>{{ mon.bst }}</b></div>
-</section>
+<h2>Base stats</h2>
+<table>
+  <tr><th>HP</th><td>{{ p.hp }}</td></tr>
+  <tr><th>Attack</th><td>{{ p.attack }}</td></tr>
+  <tr><th>Defense</th><td>{{ p.defense }}</td></tr>
+  <tr><th>Special Attack</th><td>{{ p.sp_attack }}</td></tr>
+  <tr><th>Special Defense</th><td>{{ p.sp_defense }}</td></tr>
+  <tr><th>Speed</th><td>{{ p.speed }}</td></tr>
+  <tr><th>Total</th><td>{{ p.base_stat_total }}</td></tr>
+</table>
 
-<section class="card">
-  <h2>Abilities</h2>
+<h2>Abilities</h2>
+<table>
   {% for a in abilities %}
-    <p><b>{{ a.ability_name }}</b>{% if a.is_hidden %} <span class="tag">Hidden</span>{% endif %}<br>
-       <span class="muted">{{ a.description }}</span></p>
+  <tr>
+    <th>{{ a.ability_name }}{% if a.is_hidden %} (hidden){% endif %}</th>
+    <td>{{ a.description or "" }}</td>
+  </tr>
   {% endfor %}
+</table>
 
-  <h2>Add to team</h2>
-  {% if not session.user_id %}
-    <p><a href="{{ url_for('auth.login', next=request.path) }}">Log in</a> to add {{ mon.name }} to a team.</p>
-  {% elif not my_teams %}
-    <p class="muted">No team with an open slot. <a href="{{ url_for('teams.my_teams') }}">Create a team</a>.</p>
-  {% else %}
-  <form method="post" action="{{ url_for('teams.add_member') }}">
-    <input type="hidden" name="dex_no" value="{{ mon.dex_no }}">
-    <input type="hidden" name="from_pokemon" value="1">
-    <label>Team <select name="team_id">{% for t in my_teams %}
-      <option value="{{ t.team_id }}">{{ t.team_name }} ({{ t.members }}/6)</option>{% endfor %}</select></label>
-    <label>Nickname <input name="nickname" maxlength="30" placeholder="optional"></label>
-    <label>Ability <select name="ability_name">{% for a in abilities %}
-      <option>{{ a.ability_name }}</option>{% endfor %}</select></label>
-    <button class="btn">Add to team</button>
-  </form>
-  {% endif %}
-</section>
-</div>
+<h2>Evolution chain</h2>
+<table>
+  <tr><th>Stage</th><th>Pokémon</th><th>Evolves by</th></tr>
+  {% for e in chain %}
+  <tr>
+    <td>{{ e.stage + 1 }}</td>
+    <td>
+      {% if e.pokedex_number == p.pokedex_number %}<b>{{ e.name }}</b>
+      {% else %}<a href="{{ url_for('pokemon_page', pokedex_number=e.pokedex_number) }}">{{ e.name }}</a>{% endif %}
+    </td>
+    {# method is "level-up" (maybe + a suffix like " (night)") when there's a min_level, otherwise
+       text like "use-item: Thunder Stone" or "knows Rollout", shown with a capital first letter #}
+    {% set how = e.method.replace("use-item: ", "") if e.method else "" %}
+    <td>{% if e.min_level %}Level {{ e.min_level }}{{ e.method.replace("level-up", "") }}{% else %}{{ how[:1] | upper }}{{ how[1:] }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
 
-<section class="card">
-  <h2>Evolution chain</h2>
-  {% if stages|length == 1 and stages[0]|length == 1 %}
-    <p class="muted">{{ mon.name }} does not evolve.</p>
-  {% else %}
-  <div class="evo">
-    {% for stage in stages %}
-      {% if not loop.first %}<span class="arrow">→</span>{% endif %}
-      <div class="evo-stage">
-        {% for e in stage %}
-          <a class="evo-mon {{ 'current' if e.dex_no == mon.dex_no }}" href="{{ url_for('pokedex.pokemon', dex_no=e.dex_no) }}">
-            {{ e.name }}{% if e.method %}<small>{{ e.method }}</small>{% endif %}</a>
-        {% endfor %}
-      </div>
-    {% endfor %}
-  </div>
-  {% endif %}
-</section>
-
-<section class="card">
-  <h2>Type matchups</h2>
-  <h3>Damage taken</h3>
-  <table class="matchups">
-    {% for label, ts in matchups if ts %}
-    <tr><th>{{ label }}</th><td>{% for t in ts %}{{ type_badge(t) }}{% endfor %}</td></tr>
-    {% endfor %}
-  </table>
-  <p class="muted">Every other type does normal (1×) damage.</p>
-  <h3>Its own types hit super-effectively</h3>
-  <p>{% for o in offense %}{{ type_badge(o.defending_type) }}{% else %}<span class="muted">Nothing</span>{% endfor %}</p>
-</section>
+<h2>Type matchups</h2>
+<table>
+  {% for label, types in damage if types %}
+  <tr><th>{{ label }}</th><td>{{ types | join(", ") }}</td></tr>
+  {% endfor %}
+  <tr><th>Its types deal 2× damage to</th><td>{{ offense | join(", ") or "None" }}</td></tr>
+</table>
 {% endblock %}

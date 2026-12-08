@@ -1,4 +1,0 @@
-{% macro type_badges(types) -%}
-  {% for t in (types or '').split('/') if t %}<span class="type t-{{ t }}">{{ t }}</span>{% endfor %}
-{%- endmacro %}
-{% macro type_badge(t) -%}<span class="type t-{{ t }}">{{ t }}</span>{%- endmacro %}

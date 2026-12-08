@@ -96,7 +96,7 @@ CREATE TABLE evolution (
 CREATE TABLE trainer (
     username        VARCHAR(30)  PRIMARY KEY,
     email           VARCHAR(255) NOT NULL UNIQUE,
-    password_hash   CHAR(60)     NOT NULL,      -- bcrypt hashes are always 60 characters
+    password_hash   VARCHAR(255) NOT NULL,      -- werkzeug hashes (scrypt is ~160 characters)
     join_date       DATE NOT NULL
 );
 

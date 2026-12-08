@@ -1,17 +1,19 @@
-# Fetch 'Em All — Pokédex Web Database Application
-
-Python / Flask, HTML / CSS, MySQL.
+# fetch-em-all
+Fetch 'Em All: a Pokédex & team builder by Ryan Gao, Hevin Amin and Dylan Chin
 
 ## Setup
+1. Install MySQL and start it (on a Mac: `brew install mysql`, then `brew services start mysql`)
+2. Load the database (press Enter at the password prompt if root has no password):
+   ```
+   mysql -u root -p < sql/create_tables.sql
+   mysql -u root -p < sql/insert_data.sql
+   ```
+3. Make a virtual environment and install the packages:
+   ```
+   python3 -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt
+   ```
+4. Copy `.env.example` to `.env` and fill in your MySQL password and a `SECRET_KEY`
+5. Run it with `flask --app app run --debug --port 5001` and open http://127.0.0.1:5001 (on Macs, for me AirPlay already uses port 5000)
 
-```bash
-pip install flask pymysql
-mysql -u root -p < schema.sql      # creates database fetch_em_all
-mysql -u root -p < seed.sql        # sample data
-export DB_USER=root DB_PASSWORD=yourpassword   # optional: DB_HOST, DB_PORT, DB_NAME, SECRET_KEY
-python app.py                      # http://127.0.0.1:5000
-```
-
-Requires MySQL 8+ (or MariaDB 10.5+) because the evolution chain uses a recursive CTE.
-
-Demo accounts: `ash / pikachu123`, `misty / starmie123`, `brock / onix1234`.

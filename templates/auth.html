@@ -1,9 +1,0 @@
-{% extends "base.html" %}
-{% block content %}
-<h1>{{ 'Create an account' if mode == 'register' else 'Log in' }}</h1>
-<form method="post" class="card narrow">
-  <label>Username <input name="username" required maxlength="30"></label>
-  <label>Password <input name="password" type="password" required></label>
-  <button class="btn">{{ 'Register' if mode == 'register' else 'Log in' }}</button>
-</form>
-{% endblock %}
