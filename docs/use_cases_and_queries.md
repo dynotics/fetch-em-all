@@ -194,3 +194,139 @@ WHERE username = %s AND team_name = %s AND slot = %s;
 SELECT 1 FROM team_member
 WHERE username = %s AND team_name = %s AND slot = %s;
 ```
+
+## Accounts (Ryan Gao)
+
+Code: `auth.py` (the `auth` blueprint), `templates/login.html`, `templates/register.html`, and
+the tests in `tests/`.
+
+Accounts are stored in `trainer`. The logged-in trainer's username is kept in Flask's signed
+session cookie, and every query is parameterized (`%s`), so form input is never pasted into
+the SQL text.
+
+### A1. Register — `GET/POST /register`
+
+**Use case:** A new visitor creates a trainer account.
+
+A logged-in trainer who opens `/register` is sent home. On `POST` the username is trimmed and
+must be 1 to 30 characters (`VARCHAR(30)`). The email is trimmed, lowercased, must contain `@`
+and can be at most 255 characters. The password needs at least 8 characters and must match
+the confirmation. Any problem re-renders the form with a 400 and keeps the username and email
+filled in.
+
+If the input is valid, one query looks for a trainer who already has that username or email.
+An exact match on either gives "That username is taken." or "That email is already
+registered."
+```sql
+SELECT username, email FROM trainer WHERE username = %s OR email = %s;
+```
+
+Then the trainer is inserted with a hashed password (see A5) and today's date, committed, and
+sent to the login page with "Account created. Please log in."
+```sql
+INSERT INTO trainer (username, email, password_hash, join_date) VALUES (%s, %s, %s, %s);
+```
+
+The `INSERT` is wrapped in a `pymysql.err.IntegrityError` backstop. It catches two people
+registering the same name at the same moment. It also catches a username that differs only in
+case (`RYAN` when `ryan` exists): the collation ignores case, so the primary key rejects it even
+though the exact comparison above didn't match. Either way the transaction is rolled back and
+the form shows "That username or email is already registered."
+
+### A2. Log in — `GET/POST /login`
+
+**Use case:** A trainer signs in.
+
+A logged-in trainer who opens `/login` is sent home. On `POST` one query fetches the stored
+hash, and `check_password_hash` compares it with the password typed in.
+```sql
+SELECT username, password_hash FROM trainer WHERE username = %s;
+```
+
+- A wrong password and an unknown username get the same 401 and the same message, "Incorrect
+  username or password.", so the form doesn't reveal which usernames exist. A stored value
+  that isn't a Werkzeug hash counts as a failed login, not a 500.
+- On success, `session.clear()` runs before the username is stored, so nothing from an
+  earlier session carries over into the new one.
+- The trainer is then sent to `?next=` only if it's a local path: it must start with `/`, must
+  not start with `//`, and must not contain `\`. Anything else, like `//evil.example` or
+  `https://evil.example`, goes to `/` instead.
+
+### A3. Every request — `load_logged_in_trainer`
+
+**Use case:** Each page knows who is logged in, and an account that no longer exists stops
+working straight away.
+
+Before every request, the username in the session is looked up again and the row goes in
+`g.user`. Guests get `g.user = None`.
+```sql
+SELECT username, email, join_date FROM trainer WHERE username = %s;
+```
+If the trainer has been deleted since logging in, no row comes back, so the session is
+cleared and the request carries on as a guest. A protected page then redirects to the login
+page.
+
+### A4. Log out, and pages that need a login
+
+**Use case:** A trainer signs out, and guests are kept out of trainer-only pages.
+
+`/logout` (GET or POST) clears the whole session and sends the trainer to the login page with
+"You have been logged out."
+
+`login_required` guards the routes that need a trainer: `POST /teams/new` and
+`POST /teams/delete` in `app.py`, and `GET /team` plus `POST /team/add`, `/team/swap`,
+`/team/move`, `/team/remove` and `/team/nickname` in `teams.py`. For a guest:
+
+- A `GET` redirects to `/login?next=<the page>`, using `request.full_path` when there's a query
+  string and `request.path` otherwise, so `/team?name=Rain Dance` comes back to the same team
+  after logging in.
+- Any other method, such as a form `POST`, redirects to `/login` with no `next`. Those URLs only
+  accept `POST`, so sending the browser back to one with a `GET` after login would be a 405.
+
+`login_required` only checks that someone is logged in. Each team query also filters on
+`g.user["username"]`, so another trainer's team simply isn't found (a 404, see the team page
+section above).
+
+### A5. How passwords are stored
+
+Passwords are never stored as typed. We use Werkzeug's `generate_password_hash`, which defaults
+to scrypt, instead of a fast unsalted hash like MD5.
+
+- **Unsalted MD5:** the same password always gives the same hash. Two trainers with the same
+  password would have identical rows, and one precomputed table cracks every account that uses
+  a common password. MD5 is also fast to compute, so a GPU can test billions of guesses per
+  second against a leaked table.
+- **Werkzeug scrypt:** every hash gets its own random salt, so identical passwords produce
+  different hashes. scrypt is also deliberately slow and memory-hungry, which makes each guess
+  expensive. The method, salt and hash are stored together as one string,
+  `scrypt:32768:8:1$<salt>$<hash>`, around 160 characters. That's why
+  `trainer.password_hash` is `VARCHAR(255)` rather than the old bcrypt-sized `CHAR(60)`.
+
+The three sample trainers (hevin, ryan and dylan) share the demo-only password
+`FetchDemo2026`. Each has its own scrypt hash in `sql/insert_data.sql`.
+
+### A6. Tests
+
+The tests use Python's `unittest` and run the real `app.py`, `auth.py` and `teams.py` against a
+separate MySQL database, `pokedex_test`. They never touch the `pokedex` database we develop
+with. From the repo root:
+```
+python -m unittest discover -s tests -v
+```
+`tests/base.py` reads the connection settings from `.env` but always sets `DB_NAME` to
+`pokedex_test`. Each run rebuilds that database from `sql/create_tables.sql` and
+`sql/insert_data.sql`, leaving out their `DROP DATABASE`, `CREATE DATABASE` and `USE` lines.
+Before any `DROP` or `DELETE`, it checks that the active database really is `pokedex_test` and
+stops if it isn't. Every test starts from a fresh copy of the sample data (29 Pokémon, 3
+trainers, 4 teams).
+
+Coverage:
+- **Accounts** (`test_accounts.py`): registration and its validation, duplicate username and
+  email, login, the shared error message, SQL injection, safe `next` paths, a fresh session,
+  logout, the `login_required` redirects, a deleted trainer losing their login, and HTML
+  escaping of usernames.
+- **Team page** (`test_team_page.py`): viewing a team (Kanto Classics' rating of 76), add, swap,
+  move, remove and nickname, including their error cases, and a 404 for a team that doesn't
+  exist or belongs to someone else.
+- **Home page and Pokédex** (`test_home_and_pokedex.py`): creating and deleting teams, name,
+  number and filter searches with their error messages, and the Pokémon page.
