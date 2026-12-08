@@ -7,7 +7,7 @@
   <tr><th>Team</th><th>Pokémon</th><th>Rating</th><th>Created</th><th></th></tr>
   {% for t in teams %}
   <tr>
-    <td>{{ t.team_name }}</td>
+    <td><a href="{{ url_for('teams.team_page', name=t.team_name) }}">{{ t.team_name }}</a></td>
     <td>{{ t.size }}</td>
     <td>{{ t.rating }}</td>
     <td>{{ t.created_date }}</td>

@@ -10,12 +10,14 @@ from flask import Flask, abort, flash, g, redirect, render_template, request, ur
 
 from auth import auth_bp, login_required
 from db import get_db
+from teams import teams_bp
 
 load_dotenv()  # pulls the DB settings + SECRET_KEY out of .env
 
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
 app.register_blueprint(auth_bp)  # Ryan's register, log in + log out pages from auth.py
+app.register_blueprint(teams_bp)  # Hevin's team page + team editing from teams.py
 
 
 # An empty search shows everything, otherwise we match part of the name (or the exact
