@@ -1,16 +1,19 @@
 /* Pixel-art look for every page: chunky frames with notched corners, sprites blown up without
-   smoothing and choppy stepped motion. Pixelify Sans is free under the OFL (fonts/OFL.txt). */
+   smoothing and choppy stepped motion. Jersey 10 is free under the OFL (fonts/OFL.txt). */
 @font-face {
-  font-family: "Pixelify Sans";
-  src: url("fonts/PixelifySans.ttf") format("truetype");
-  font-weight: 400 700;
+  font-family: "Jersey 10";
+  src: url("fonts/Jersey10-Regular.ttf") format("truetype");
   font-display: swap;
 }
 
 :root { --px: 3px; --ink: #1d2330; --muted: #6b7280; --blue: #3b6fd8; --red: #d8433b; --yellow: #ffcb05; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; font: 17px/1.4 "Pixelify Sans", system-ui, sans-serif; color: var(--ink);
+/* Jersey 10 is drawn on a grid of 18.667 font pixels per em, so every size here is 18.667px, 28px,
+   37.333px or 56px (1, 1.5, 2 or 3 CSS pixels per font pixel). Those land on whole screen pixels
+   (1.5 needs a Retina screen), which keeps the edges sharp. It only comes in one weight, so
+   font-synthesis stops the browser smearing on a fake bold. */
+body { margin: 0; font: 18.667px/1.4 "Jersey 10", system-ui, sans-serif; font-synthesis: none; color: var(--ink);
        background: linear-gradient(160deg, #f4f3fb, #e7e3f6 55%, #dcd6f1) fixed; }
 a { color: var(--blue); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
@@ -35,27 +38,27 @@ header { position: sticky; top: 0; z-index: 10; padding: 18px 24px 16px; text-al
          animation: frost linear both; animation-timeline: scroll(); animation-range: 0 120px; }
 @keyframes frost { to { background: rgb(244 243 251 / .8); backdrop-filter: blur(6px);
                         box-shadow: 0 var(--px) 0 rgb(29 35 48 / .12); } }
-/* Yellow + blue like the games' logo, outlined by 8 hard text shadows with a darker row under
-   them for depth */
-.brand { display: inline-block; font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: 2px;
-         color: var(--yellow); text-decoration: none;
+/* Yellow + blue like the games' logo, outlined by 8 hard text shadows (one font pixel wide at this
+   size) with a darker row under them for depth */
+.brand { display: inline-block; font-size: 56px; line-height: 1; letter-spacing: 3px; color: var(--yellow);
+         text-decoration: none;
          text-shadow: 3px 0 #2a75bb, -3px 0 #2a75bb, 0 3px #2a75bb, 0 -3px #2a75bb, 3px 3px #2a75bb,
                       -3px 3px #2a75bb, 3px -3px #2a75bb, -3px -3px #2a75bb, 3px 7px #1b4b80,
                       -3px 7px #1b4b80, 0 7px #1b4b80; }
 .brand:hover { animation: hop .3s steps(1); }
 nav { position: absolute; top: 50%; right: max(24px, calc((100% - 1040px) / 2 + 24px));
-      transform: translateY(-50%); display: flex; gap: 16px; align-items: center; font-size: 15px; }
+      transform: translateY(-50%); display: flex; gap: 16px; align-items: center; }
 nav a { padding: 4px 10px; background: #fff; color: var(--ink); text-decoration: none; }
 nav a:hover { background: var(--yellow); }
 nav .user { color: var(--muted); }
 
 main { max-width: 1040px; margin: 0 auto; padding: 8px 24px 96px; }
-h1 { font-size: 30px; margin: 16px 0; }
-h2 { font-size: 22px; margin: 44px 0 12px; }
+h1 { font-size: 37.333px; margin: 16px 0; }
+h2 { font-size: 28px; margin: 44px 0 12px; }
 .flash { --edge: #c9a227; background: #fff4c2; padding: 8px 14px; margin: 12px var(--px) 20px; }
-.empty { margin: 48px 0; font-size: 18px; }
+.empty { margin: 48px 0; font-size: 28px; }
 
-input, select, button { font: inherit; font-size: 16px; padding: 7px 10px; background: #fff; color: var(--ink); }
+input, select, button { font: inherit; padding: 7px 10px; background: #fff; color: var(--ink); }
 input:focus, select:focus { outline: none; --edge: var(--blue); }
 /* Buttons get a darker inner edge on the bottom + right like old game menus, and sink 2px when
    pressed */
@@ -80,7 +83,7 @@ button.danger:hover { background: #e4554d; }
 .dropdown { --drop: 6px 6px 0 rgb(29 35 48 / .2); position: absolute; right: 0; top: calc(100% + 14px); z-index: 5;
             display: grid; gap: 12px; width: 290px; padding: 16px; background: #fff;
             animation: drop-in .2s steps(3) backwards; }
-.dropdown label { display: grid; gap: 4px; font-size: 15px; }
+.dropdown label { display: grid; gap: 4px; }
 
 /* Rows get extra room since every sprite pops out above its card */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 88px 34px;
@@ -96,17 +99,17 @@ button.danger:hover { background: #e4554d; }
 .sprite { position: absolute; top: -84px; left: 50%; width: 192px; height: 192px; margin-left: -96px;
           image-rendering: pixelated; pointer-events: none; }
 .card:hover .sprite, .card:focus-visible .sprite { animation: bob .4s steps(1) infinite; }
-.num { position: absolute; top: 8px; left: 10px; font-size: 13px; color: #8d96ab; }
-.name { display: inline-flex; align-items: center; gap: 6px; font-size: 19px; }
+.num { position: absolute; top: 6px; left: 10px; color: #8d96ab; }
+.name { display: inline-flex; align-items: center; gap: 8px; font-size: 28px; line-height: 1.1; }
 .name .icon { width: 14px; height: 14px; visibility: hidden; }
-.card:hover .name, .card:focus-visible .name { text-decoration: underline 2px; text-underline-offset: 5px; }
+.card:hover .name, .card:focus-visible .name { text-decoration: underline 3px; text-underline-offset: 4px; }
 .card:hover .name .icon, .card:focus-visible .name .icon { visibility: visible; }
 .types { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.total { font-size: 13px; color: #8d96ab; }
+.total { color: #8d96ab; }
 
 /* Type badges in the old GBA colors, framed in a darker shade of the same color */
-.type { --px: 2px; --edge: color-mix(in srgb, var(--t) 65%, #000); display: inline-block; padding: 1px 7px;
-        font-size: 13px; line-height: 18px; color: #fff; background: var(--t); text-shadow: 1px 1px 0 rgb(0 0 0 / .35); }
+.type { --px: 2px; --edge: color-mix(in srgb, var(--t) 65%, #000); display: inline-block; padding: 1px 8px;
+        line-height: 20px; color: #fff; background: var(--t); text-shadow: 1px 1px 0 rgb(0 0 0 / .35); }
 .t-Normal { --t: #a8a878; } .t-Fire { --t: #f08030; } .t-Water { --t: #6890f0; } .t-Electric { --t: #f8d030; }
 .t-Grass { --t: #78c850; } .t-Ice { --t: #98d8d8; } .t-Fighting { --t: #c03028; } .t-Poison { --t: #a040a0; }
 .t-Ground { --t: #e0c068; } .t-Flying { --t: #a890f0; } .t-Psychic { --t: #f85888; } .t-Bug { --t: #a8b820; }
@@ -116,7 +119,7 @@ button.danger:hover { background: #e4554d; }
 table { --edge: #c9c4e3; width: calc(100% - 2 * var(--px)); margin: 16px var(--px) 0; border-collapse: collapse;
         background: rgb(255 255 255 / .8); }
 th, td { padding: 8px 12px; text-align: left; border-bottom: 2px solid #e6e2f4; }
-th { background: #2d3445; color: #e8eaf1; font-weight: 600; }
+th { background: #2d3445; color: #e8eaf1; }
 /* A row label (a th in a row that also has tds, like on the Pokémon page) only gets as wide as
    its text, so the values sit next to it instead of halfway across the page */
 tr:has(td) > th { width: 1%; white-space: nowrap; background: #ece9f8; color: var(--ink); }
@@ -144,7 +147,7 @@ td button { padding: 3px 12px; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; animation-timing-function: steps(4); }
 
 @media (max-width: 720px) {
-  .brand { font-size: 34px; }
+  .brand { font-size: 37.333px; letter-spacing: 2px; }
   nav { position: static; transform: none; justify-content: center; margin-top: 14px; }
 }
 /* No motion for anyone who turned it off. The header + back-to-top button get their scrolled look
