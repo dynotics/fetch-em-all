@@ -1,25 +1,5 @@
-"""Accounts and permissions for Fetch 'Em All (Ryan Gao).
-
-Routes:   /register, /login, /logout
-Helpers:  login_required   - decorator, the view only runs for a logged-in trainer
-          owner_required   - decorator, the view only runs for the team's owner
-          user_owns_team() - the same ownership check as a plain function
-
-Hooking it up in app.py (one line after `app = Flask(__name__)`):
-
-    from auth import auth_bp; app.register_blueprint(auth_bp)
-
-The app also needs app.secret_key set (sessions are signed with it).
-
-Database settings come from environment variables: DB_HOST, DB_PORT, DB_USER,
-DB_PASSWORD, DB_NAME (default "pokedex"). If the app gets its own shared
-connection helper later, get_db() below can be swapped for it.
-
-Every query uses %s placeholders, and the values go in a separate tuple, so
-user input is never pasted into SQL text.
-
-Passwords are stored as werkzeug hashes in trainer.password_hash VARCHAR(255).
-"""
+# Accounts + permissions for Fetch 'Em All (Ryan Gao): register, log in + log out, plus the
+# login_required and owner_required checks the team pages use
 
 import os
 from datetime import date
@@ -37,10 +17,8 @@ EMAIL_MAX = 255       # trainer.email VARCHAR(255)
 PASSWORD_MIN = 8
 
 
-# ---------------------------------------------------------------- database
-
 def get_db():
-    """One connection per request, kept on flask.g and closed after the request."""
+    # One connection per request, kept on flask.g + closed after the request
     if "db" not in g:
         g.db = pymysql.connect(
             host=os.environ.get("DB_HOST", "localhost"),
@@ -61,12 +39,10 @@ def close_db(exc):
         db.close()
 
 
-# ---------------------------------------------------------------- session
-
 @auth_bp.before_app_request
 def load_logged_in_trainer():
-    """Runs before every request in the app. Looks up the session's trainer in
-    the database, so a deleted account or a stale cookie doesn't stay logged in."""
+    # Runs before every request and looks the trainer up again, so a deleted account or a stale
+    # cookie doesn't stay logged in
     g.user = None
     username = session.get("username")
     if username is None:
@@ -82,7 +58,7 @@ def load_logged_in_trainer():
 
 
 def login_required(view):
-    """Send anyone who isn't logged in to the login page (checked on the server)."""
+    # Sends anyone who isn't logged in to the login page (checked on the server)
     @wraps(view)
     def wrapped(*args, **kwargs):
         if g.get("user") is None:
@@ -93,7 +69,7 @@ def login_required(view):
 
 
 def user_owns_team(owner, team_name):
-    """True only if the team exists and belongs to the logged-in trainer."""
+    # True only if the team exists and belongs to the logged-in trainer
     if g.get("user") is None:
         return False
     with get_db().cursor() as cur:
@@ -106,17 +82,8 @@ def user_owns_team(owner, team_name):
 
 
 def owner_required(owner_arg="username", team_arg="team_name"):
-    """Only the team's owner can run the view. Implies login_required.
-
-    owner_arg / team_arg are the names of the URL variables that identify the
-    team, for example:
-
-        @app.route("/team/<username>/<team_name>/edit", methods=["GET", "POST"])
-        @owner_required()
-        def edit_team(username, team_name): ...
-
-    Gives a 404 if the team doesn't exist and a 403 if it belongs to someone else.
-    """
+    # Only the team's owner gets through: 404 if the team doesn't exist, 403 if it's someone
+    # else's. owner_arg + team_arg are the URL variables that name the team.
     def decorator(view):
         @wraps(view)
         @login_required
@@ -139,13 +106,11 @@ def owner_required(owner_arg="username", team_arg="team_name"):
 
 
 def _safe_next(target):
-    """Only follow ?next= to a path on this site, never to another domain."""
+    # Only follows ?next= to a path on this site, never to another domain
     if target and target.startswith("/") and not target.startswith("//") and "\\" not in target:
         return target
     return "/"
 
-
-# ---------------------------------------------------------------- routes
 
 @auth_bp.route("/register", methods=["GET", "POST"])
 def register():

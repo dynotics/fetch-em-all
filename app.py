@@ -3,15 +3,18 @@
 
 import os
 
+import pymysql
 from dotenv import load_dotenv
-from flask import Flask, abort, flash, render_template, request
+from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
 
+from auth import auth_bp, login_required
 from db import get_db
 
 load_dotenv()  # pulls the DB settings + SECRET_KEY out of .env
 
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
+app.register_blueprint(auth_bp)  # Ryan's register, log in + log out pages from auth.py
 
 
 # An empty search shows everything, otherwise we match part of the name (or the exact
@@ -30,6 +33,18 @@ SEARCH_SQL = """
       AND (%s IS NULL OR p.base_stat_total >= %s)
     GROUP BY p.pokedex_number, p.name, p.base_stat_total
     ORDER BY p.pokedex_number
+"""
+
+# The logged-in trainer's teams for their home page. Size is a LEFT JOIN count like Part 2
+# query 2, and the rating comes from the team_rating view (out of 100, capped at 99).
+TEAMS_SQL = """
+    SELECT t.team_name, t.created_date, COUNT(tm.slot) AS size, r.rating
+    FROM team t
+    JOIN team_rating r ON r.username = t.username AND r.team_name = t.team_name
+    LEFT JOIN team_member tm ON tm.username = t.username AND tm.team_name = t.team_name
+    WHERE t.username = %s
+    GROUP BY t.team_name, t.created_date, r.rating
+    ORDER BY t.team_name
 """
 
 
@@ -57,7 +72,7 @@ def index():
             flash("That type doesn't exist.")
             type_name = ""
         gen_number = int(gen) if gen.isdecimal() and len(gen) <= 3 else None
-        if gen and gen_number not in [g["gen_number"] for g in gens]:
+        if gen and gen_number not in [row["gen_number"] for row in gens]:
             flash("That generation doesn't exist.")
             gen_number = None
         # 4 digits is plenty since a base stat total tops out at 1530 (6 stats x 255)
@@ -70,7 +85,15 @@ def index():
                                  gen_number, gen_number, bst, bst))
         pokemon = cur.fetchall()
 
-    return render_template("index.html", pokemon=pokemon, q=q, types=types, gens=gens,
+        # Guests and trainers get separate home pages (the spec wants one per kind of user), and
+        # a trainer's has their teams above the search
+        teams = []
+        if g.user:
+            cur.execute(TEAMS_SQL, (g.user["username"],))
+            teams = cur.fetchall()
+
+    page = "home.html" if g.user else "index.html"
+    return render_template(page, teams=teams, pokemon=pokemon, q=q, types=types, gens=gens,
                            type_name=type_name, gen_number=gen_number, min_bst=min_bst)
 
 
@@ -163,3 +186,62 @@ def pokemon_page(pokedex_number):
 
     return render_template("pokemon.html", p=p, abilities=abilities, chain=chain,
                            damage=damage, offense=offense)
+
+
+TEAM_NAME_MAX = 50  # team.team_name VARCHAR(50)
+
+
+def find_pokemon(cur, text):
+    # Exact name or Pokédex number. The name column's collation ignores case + accents, so
+    # "flabebe" still finds Flabébé.
+    text = text.strip()
+    number = int(text) if text.isdecimal() and len(text) <= 5 else None
+    cur.execute("SELECT pokedex_number, name FROM pokemon WHERE name = %s OR pokedex_number = %s",
+                (text, number))
+    return cur.fetchone()
+
+
+@app.route("/teams/new", methods=["POST"])
+@login_required
+def create_team():
+    team_name = request.form.get("team_name", "").strip()
+    if not team_name or len(team_name) > TEAM_NAME_MAX:
+        flash(f"Team names have to be 1 to {TEAM_NAME_MAX} characters.")
+        return redirect(url_for("index"))
+
+    with get_db() as conn, conn.cursor() as cur:
+        first = find_pokemon(cur, request.form.get("pokemon", ""))
+        if first is None:
+            flash("That Pokémon doesn't exist.")
+            return redirect(url_for("index"))
+        # The team + its first Pokémon go in as one transaction, so a team is never empty. Reusing
+        # a name trips the (username, team_name) primary key, case-insensitively like the names.
+        try:
+            cur.execute("INSERT INTO team (username, team_name, created_date) "
+                        "VALUES (%s, %s, CURDATE())", (g.user["username"], team_name))
+            cur.execute("INSERT INTO team_member (username, team_name, slot, pokedex_number) "
+                        "VALUES (%s, %s, 1, %s)",
+                        (g.user["username"], team_name, first["pokedex_number"]))
+            conn.commit()
+        except pymysql.err.IntegrityError:
+            conn.rollback()
+            flash(f'You already have a team called "{team_name}".')
+            return redirect(url_for("index"))
+
+    flash(f'Created "{team_name}" with {first["name"]}.')
+    return redirect(url_for("index"))
+
+
+@app.route("/teams/delete", methods=["POST"])
+@login_required
+def delete_team():
+    team_name = request.form.get("team_name", "")
+    with get_db() as conn, conn.cursor() as cur:
+        # The username comes from the session, so a trainer can only ever delete their own teams.
+        # The members go with it (ON DELETE CASCADE on team_member).
+        cur.execute("DELETE FROM team WHERE username = %s AND team_name = %s",
+                    (g.user["username"], team_name))
+        conn.commit()
+        deleted = cur.rowcount
+    flash(f'Deleted "{team_name}".' if deleted else "That team doesn't exist.")
+    return redirect(url_for("index"))
