@@ -8,7 +8,9 @@ Code: `app.py` (the home page, search, the Pokémon page, and creating and delet
 
 A guest's home page is the Pokédex search (`index.html`). A logged-in trainer's home page
 (`home.html`) has their teams above the same search. Every query is parameterized (`%s`), so
-search text and form input are never pasted into the SQL text. The examples come from running
+search text and form input are never pasted into the SQL text. Jinja escapes everything it puts
+into a page (no template uses `|safe`), so a team name or nickname with HTML in it shows up as
+plain text. The examples come from running
 these queries on the sample data in `sql/insert_data.sql` (29 Pokémon). `seed.py` loads every
 Pokémon from PokéAPI in place of the sample Pokémon.
 

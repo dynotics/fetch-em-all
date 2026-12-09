@@ -36,6 +36,7 @@ The 49 tests run against a separate `pokedex_test` database, so they never touch
 A6 in the use cases doc has the details.
 
 ## Files
+- `README.md`: this file. Setup, tests, the file list, who did what and our evaluation.
 - `app.py`: the Flask app. The guest and trainer home pages, the Pokédex search with its filters
   and pages, each Pokémon's page with its Add To Team form, and creating and deleting teams. It
   also registers the `auth` and `teams` blueprints.
@@ -66,8 +67,8 @@ A6 in the use cases doc has the details.
   search.
 - `templates/search.html`: the search box, filters, Pokémon grid and page links, shared by both
   home pages.
-- `templates/pokemon.html`: a Pokémon's page. Its info, base stats, abilities, evolution chain,
-  type matchups and the Add To Team form.
+- `templates/pokemon.html`: a Pokémon's page. Its info with type badges, base stat bars,
+  abilities, evolution chain, type matchups and the Add To Team form.
 - `templates/team.html`: a team's page. The six slots with their edit forms, the rating bars
   and the weaknesses table.
 - `templates/login.html`, `templates/register.html`: the log in and register forms.
@@ -85,6 +86,8 @@ A6 in the use cases doc has the details.
 - Built the Pokédex search with its filters and pages, and the guest and trainer home pages.
 - Rebuilt the Pokémon page on our Part 2 tables, starting from Hevin's prototype and their
   recursive evolution query, and added the Add To Team form to it.
+- Hooked Ryan's login into the app: the log in, register and log out links in the header, and
+  our layout on the login and register pages.
 - Built creating and deleting teams.
 - Wrote `seed.py`, which loads all 1,025 Pokémon from PokéAPI, and added the sprites.
 - Restyled the whole site as pixel art, including the team page.
