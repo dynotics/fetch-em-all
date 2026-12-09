@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 
+{# Type names as the same colored badges as the Pokédex cards #}
+{% macro badges(types) %}<span class="types">{% for t in types %}<span class="type t-{{ t }}">{{ t }}</span>{% endfor %}</span>{% endmacro %}
+
 {% block content %}
 <h1>#{{ p.pokedex_number }} {{ p.name }}</h1>
 {# Trainers can put this Pokémon on a team from here. The form posts to the team page's own add
@@ -25,22 +28,26 @@
 </form>
 {% endif %}
 <table>
-  <tr><th>Types</th><td>{{ p.types }}</td></tr>
+  <tr><th>Types</th><td>{{ badges(p.types.split("/")) }}</td></tr>
   <tr><th>Generation</th><td>{{ p.gen_number }} ({{ p.region }})</td></tr>
   <tr><th>Height</th><td>{{ p.height }} m</td></tr>
   <tr><th>Weight</th><td>{{ p.weight }} kg</td></tr>
 </table>
 
 <h2>Base stats</h2>
-<table>
-  <tr><th>HP</th><td>{{ p.hp }}</td></tr>
-  <tr><th>Attack</th><td>{{ p.attack }}</td></tr>
-  <tr><th>Defense</th><td>{{ p.defense }}</td></tr>
-  <tr><th>Special Attack</th><td>{{ p.sp_attack }}</td></tr>
-  <tr><th>Special Defense</th><td>{{ p.sp_defense }}</td></tr>
-  <tr><th>Speed</th><td>{{ p.speed }}</td></tr>
-  <tr><th>Total</th><td>{{ p.base_stat_total }}</td></tr>
-</table>
+{# Each stat is a bar out of 255 (the highest a base stat goes), in the team page's HP bar colors:
+   green from 100, yellow from 60 and red under that #}
+<div class="meters stats">
+  {% for label, value in [("HP", p.hp), ("Attack", p.attack), ("Defense", p.defense),
+                          ("Special Attack", p.sp_attack), ("Special Defense", p.sp_defense), ("Speed", p.speed)] %}
+  <div class="meter">
+    <span>{{ label }}</span>
+    <span class="bar"><span class="{{ 'hi' if value >= 100 else 'mid' if value >= 60 else 'lo' }}" style="--fill: {{ '%.1f' | format(100 * value / 255) }}%"></span></span>
+    <span class="pts">{{ value }}</span>
+  </div>
+  {% endfor %}
+  <div class="meter"><span>Total</span><span></span><span class="pts">{{ p.base_stat_total }}</span></div>
+</div>
 
 <h2>Abilities</h2>
 <table>
@@ -73,8 +80,8 @@
 <h2>Type matchups</h2>
 <table>
   {% for label, types in damage if types %}
-  <tr><th>{{ label }}</th><td>{{ types | join(", ") }}</td></tr>
+  <tr><th>{{ label }}</th><td>{{ badges(types) }}</td></tr>
   {% endfor %}
-  <tr><th>Its types deal 2× damage to</th><td>{{ offense | join(", ") or "None" }}</td></tr>
+  <tr><th>Its types deal 2× damage to</th><td>{% if offense %}{{ badges(offense) }}{% else %}None{% endif %}</td></tr>
 </table>
 {% endblock %}

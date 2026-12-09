@@ -201,6 +201,9 @@ td button { padding: 3px 12px; }
 .bar .hi { --hp: #48c058; }
 .bar .mid { --hp: #f8b800; }
 .bar .lo { --hp: var(--red); }
+/* The Pokémon page reuses the bars for base stats, with a wider label and a plain number */
+.stats .meter { grid-template-columns: 9.5em 1fr 3em; }
+td .types { justify-content: flex-start; }
 
 /* Hidden until you've scrolled a bit, the same scroll-driven trick as the header. A page too short
    to scroll has no active timeline, so it stays hidden there. */
