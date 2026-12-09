@@ -258,11 +258,11 @@ INSERT INTO evolution (to_pokedex, from_pokedex, method, min_level) VALUES
   (196, 133, 'friendship (day)',       NULL),
   (197, 133, 'friendship (night)',     NULL);
 
--- Trainers (the password hashes are made-up placeholders in bcrypt format)
+-- Trainers (demo password for all three: FetchDemo2026, stored as werkzeug scrypt hashes)
 INSERT INTO trainer (username, email, password_hash, join_date) VALUES
-  ('hevin', 'hevin@example.com', '$2b$12$C6UzMDM.H6dfI/f/IKcEeO5x6r8YJ1n2bqVq9mTzQ1oW0yR3sZ7aG', '2026-10-20'),
-  ('ryan',  'ryan@example.com',  '$2b$12$D7VaNEN.I7egJ/g/JLdFfP6y7s9ZK2o3crWr0nUaR2pX1zS4tA8bH', '2026-10-22'),
-  ('dylan', 'dylan@example.com', '$2b$12$E8WbOFO.J8fhK/h/KMeGgQ7z8t0AL3p4dsXs1oVbS3qY2aT5uB9cI', '2026-10-25');
+  ('hevin', 'hevin@example.com', 'scrypt:32768:8:1$qgNvXRLjeQXpUUYo$37bf8d1ed0bab2c9538f76b754f5afa1b4e8d36f0cda831a592fe23ea4db554a9b2ae9e71772de814bfd733c730633ed8421da9e8a754f522f306ed06e0d7e54', '2026-10-20'),
+  ('ryan',  'ryan@example.com',  'scrypt:32768:8:1$eyN7vW6hDXl6iQRH$7f466b009fd88e83d502bea4384113dfc49f609f8e04f3f285d273b1a6a21d1db2ff3ebc45403f1cee230d528995cdde239305d0cc6fbd78ab12a71f480d094f', '2026-10-22'),
+  ('dylan', 'dylan@example.com', 'scrypt:32768:8:1$eDxNb44aAGQdgUhS$fab2d0a3d0e5f09e49090f254573c650bc28ef36e3916ace752e672e292578df3512dece2e748b351415b8bc875f4fd04b61570778af315ca0a8578d78372dc4', '2026-10-25');
 
 -- Teams
 INSERT INTO team (username, team_name, created_date) VALUES
