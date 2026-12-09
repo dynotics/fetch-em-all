@@ -14,7 +14,9 @@ case and the queries it runs are in `docs/use_cases_and_queries.md`.
    ```
    That's the sample data with 29 Pokémon. For all 1,025, load `create_tables.sql` and then run
    `python seed.py` (after steps 3 and 4) instead of loading `insert_data.sql`. The first run
-   downloads everything from PokéAPI and caches it in `.pokeapi_cache/`.
+   downloads everything from PokéAPI and caches it in `.pokeapi_cache/`. Or load our final
+   database (all 1,025 Pokémon plus the sample trainers and teams) from the backup in the
+   hand-in zip: `mysql -u root -p < fetch_em_all_backup.sql`
 3. Make a virtual environment and install the packages:
    ```
    python3 -m venv venv
@@ -53,6 +55,8 @@ A6 in the use cases doc has the details.
 - `sql/insert_data.sql`: the sample data. 29 Pokémon with their types, abilities and
   evolutions, the generations, types and type chart, and 3 trainers with 4 teams.
 - `sql/queries.sql`: our Part 2 queries with their results.
+- `fetch_em_all_backup.sql` (in the hand-in zip, not in git): a mysqldump of our final database
+  with every table, view and row. Loading it recreates `pokedex`.
 - `docs/use_cases_and_queries.md`: every use case and the queries it runs.
 - `docs/relational_schema.pdf`: our relational schema diagram.
 - `templates/base.html`: the layout every page uses. The header with the log in, register and
