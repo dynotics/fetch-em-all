@@ -23,8 +23,8 @@ a { color: var(--blue); }
 
 /* The pixel frame is one shadow per side, a "pixel" thick, which leaves the corners notched.
    --edge sets its color and --drop adds a hard shadow (or an inset bevel) on top. */
-.card, .flash, header nav a, .to-top, .searchbox, .filters summary, .dropdown, .type, input, select,
-button, table, .pages a, .pages .current, .pages .off {
+.card, .slot, .flash, header nav a, .to-top, .searchbox, .filters summary, .edit summary, .dropdown, .type,
+input, select, button, table, .pages a, .pages .current, .pages .off, .back, .team-info span, .bar {
   --frame: 0 calc(-1 * var(--px)) 0 var(--edge, var(--ink)), 0 var(--px) 0 var(--edge, var(--ink)),
            calc(-1 * var(--px)) 0 0 var(--edge, var(--ink)), var(--px) 0 0 var(--edge, var(--ink));
   box-shadow: var(--frame), var(--drop, 0 0 #0000);
@@ -53,7 +53,7 @@ header nav a:hover { background: var(--yellow); }
 header nav .user { color: var(--muted); }
 
 main { max-width: 1040px; margin: 0 auto; padding: 8px 24px 96px; }
-h1 { font-size: 37.333px; margin: 16px 0; }
+h1 { font-size: 37.333px; margin: 16px 0; overflow-wrap: anywhere; }
 h2 { font-size: 28px; margin: 44px 0 12px; }
 .flash { --edge: #c9a227; background: #fff4c2; padding: 8px 14px; margin: 12px var(--px) 20px; }
 .empty { margin: 48px 0; font-size: 28px; }
@@ -80,11 +80,11 @@ button.danger:hover { background: #e4554d; }
 .searchbox input { flex: 1; min-width: 0; padding: 9px 0; background: none; box-shadow: none; }
 .searchbox:focus-within { --edge: var(--blue); }
 .filters { position: relative; margin-left: auto; }
-.filters summary { display: flex; align-items: center; gap: 10px; padding: 7px 14px; background: #fff; cursor: pointer;
-                   list-style: none; }
-.filters summary::-webkit-details-marker { display: none; }
-.filters summary .icon { width: 14px; height: 8px; }
-.filters[open] summary .icon { transform: rotate(180deg); }
+.filters summary, .edit summary { display: flex; align-items: center; gap: 10px; padding: 7px 14px; background: #fff;
+                                  cursor: pointer; list-style: none; }
+.filters summary::-webkit-details-marker, .edit summary::-webkit-details-marker { display: none; }
+.filters summary .icon, .edit summary .icon { width: 14px; height: 8px; }
+.filters[open] summary .icon, .edit[open] summary .icon { transform: rotate(180deg); }
 .dropdown { --drop: 6px 6px 0 rgb(29 35 48 / .2); position: absolute; right: 0; top: calc(100% + 14px); z-index: 5;
             display: grid; gap: 12px; width: 290px; padding: 16px; background: #fff;
             animation: drop-in .2s steps(3) backwards; }
@@ -95,11 +95,11 @@ button.danger:hover { background: #e4554d; }
         padding: 96px var(--px) 0; }
 /* Hard-edged bands in place of a smooth gradient, like the shading on a sprite. The pop-in only
    fills backwards so it doesn't hold onto transform and block the hover lift. */
-.card { --edge: #151923; position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px;
-        padding: 104px 12px 16px; color: #e8eaf1; text-decoration: none;
-        background: linear-gradient(#333b4e 0 20%, #2d3445 20% 40%, #282e3d 40% 60%, #232835 60% 80%, #1e222d 80%);
-        animation: pop-in .45s steps(4) backwards; animation-delay: calc(var(--i, 0) * 45ms);
-        transition: transform .15s steps(2); }
+.card, .slot { --edge: #151923; position: relative; display: flex; flex-direction: column; align-items: center;
+               gap: 6px; padding: 104px 12px 16px; color: #e8eaf1; text-decoration: none;
+               background: linear-gradient(#333b4e 0 20%, #2d3445 20% 40%, #282e3d 40% 60%, #232835 60% 80%, #1e222d 80%);
+               animation: pop-in .45s steps(4) backwards; animation-delay: calc(var(--i, 0) * 45ms);
+               transition: transform .15s steps(2); }
 .card:hover, .card:focus-visible { --drop: 0 9px 0 rgb(29 35 48 / .25); transform: translateY(-6px); outline: none; }
 .sprite { position: absolute; top: -84px; left: 50%; width: 192px; height: 192px; margin-left: -96px;
           image-rendering: pixelated; pointer-events: none; }
@@ -150,6 +150,55 @@ td button { padding: 3px 12px; }
 .new-team { display: flex; flex-wrap: wrap; gap: 14px; margin: 20px var(--px) 0; }
 .new-team input { flex: 1 1 200px; }
 
+/* Team page. The six slots wear the Pokédex card, but they hold forms, so they skip the hover lift
+   (the card would jump around under the cursor while you type). The sprite still bobs. */
+.back { display: inline-flex; align-items: center; gap: 8px; margin: 16px var(--px) 0; padding: 4px 10px;
+        color: var(--ink); text-decoration: none; background: #fff; transition: transform .1s steps(2); }
+.back:hover, .back:focus-visible { --drop: 0 4px 0 rgb(29 35 48 / .25); transform: translateY(-4px); outline: none; }
+.back .icon { width: 8px; height: 14px; }
+.team-info { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 var(--px); }
+.team-info span { padding: 4px 10px; background: #fff; }
+.team-info .score { --edge: #a17800; background: var(--yellow); }
+.slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 88px 34px; padding: 96px var(--px) 0; }
+.slot:hover .sprite { animation: bob .4s steps(1) infinite; }
+.dex { position: absolute; top: 6px; right: 10px; color: #8d96ab; }
+.slot .name { color: inherit; text-decoration: none; }
+.slot .name:hover, .slot .name:focus-visible { text-decoration: underline 3px; text-underline-offset: 4px; outline: none; }
+.slot .name:hover .icon, .slot .name:focus-visible .icon { visibility: visible; }
+/* Kept a line tall even with no nickname so the names and badges line up across a row */
+.nick { min-height: 1.4em; color: var(--yellow); }
+/* The edit forms drop down over whatever's under the card, so an open slot moves up a layer */
+.edit { align-self: stretch; margin-top: 8px; }
+.edit summary { justify-content: center; color: var(--ink); }
+.edit summary:hover { background: var(--yellow); }
+.slot:has(.edit[open]) { z-index: 6; }
+.slot .dropdown { top: calc(100% + 12px); left: 0; width: auto; color: var(--ink); }
+.dropdown form { display: grid; gap: 4px; }
+.row { display: flex; gap: 10px; }
+.row input, .row select { flex: 1; min-width: 0; }
+/* Open slots are see-through with a grey Poké Ball that colors in and shakes when you point at it
+   (or type in the add form) */
+.slot.open { --edge: #bdb8d6; justify-content: center; gap: 14px; padding-top: 112px; color: var(--muted);
+             background: rgb(255 255 255 / .5); }
+.slot.open input, .slot.open button { align-self: stretch; }
+.ball { position: absolute; top: 24px; left: 50%; width: 72px; height: 72px; margin-left: -36px; filter: grayscale(1);
+        opacity: .4; }
+.slot.open:hover .ball, .slot.open:focus-within .ball { filter: none; opacity: 1; animation: shake .5s steps(1) infinite; }
+.vacant { font-size: 28px; }
+
+/* Each part of the rating is drawn as an HP bar: green over half, yellow over a fifth and red under
+   that, like in the games. They fill in 6 choppy steps when the page loads. */
+.team-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; align-items: start; }
+.meters { display: grid; gap: 16px; margin: 20px var(--px) 0; }
+.meter { display: grid; grid-template-columns: 7.5em 1fr 4.5em; gap: 14px; align-items: center; }
+.pts { text-align: right; }
+.bar { height: 18px; background: #fff; }
+.bar span { display: block; width: var(--fill); height: 100%; background: var(--hp);
+            box-shadow: inset 0 4px 0 rgb(255 255 255 / .35); animation: fill .6s steps(6) backwards; }
+.bar .hi { --hp: #48c058; }
+.bar .mid { --hp: #f8b800; }
+.bar .lo { --hp: var(--red); }
+
 /* Hidden until you've scrolled a bit, the same scroll-driven trick as the header. A page too short
    to scroll has no active timeline, so it stays hidden there. */
 .to-top { position: fixed; right: 28px; bottom: 28px; display: grid; place-items: center; width: 48px; height: 48px;
@@ -163,11 +212,20 @@ td button { padding: 3px 12px; }
 @keyframes bob { 50% { transform: translateY(-6px); } }
 @keyframes hop { 50% { transform: translateY(-4px); } }
 @keyframes show-top { to { opacity: 1; visibility: visible; } }
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes fill { from { width: 0; } }
 
 /* Page changes cross-fade in 4 choppy steps (Chrome + Safari, other browsers just switch pages) */
 @view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; animation-timing-function: steps(4); }
 
+@media (max-width: 860px) {
+  .slots { grid-template-columns: repeat(2, 1fr); }
+  .team-stats { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .slots { grid-template-columns: 1fr; }
+}
 @media (max-width: 720px) {
   .brand { font-size: 37.333px; letter-spacing: 2px; }
   header nav { position: static; transform: none; justify-content: center; margin-top: 14px; }

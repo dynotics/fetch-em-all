@@ -3,92 +3,121 @@
 {% block title %}{{ team.team_name }} - Fetch 'Em All{% endblock %}
 
 {% block content %}
-<p><a href="{{ url_for('index') }}">&larr; My teams</a></p>
+<a class="back" href="{{ url_for('index') }}"><svg class="icon"><use href="#i-left"/></svg> My teams</a>
 <h1>{{ team.team_name }}</h1>
-<p>{{ members | length }} of {{ max_slots }} Pokémon &middot; created {{ team.created_date }}</p>
+<p class="team-info">
+  <span>Pokémon: {{ members | length }} / {{ max_slots }}</span>
+  <span class="score">Rating: {{ rating.rating }} / 100</span>
+  <span>Created: {{ team.created_date }}</span>
+</p>
 
 {# Suggestions for the Pokémon boxes (any name or number still works) #}
 <datalist id="pokemon-names">
   {% for name in names %}<option value="{{ name }}">{% endfor %}
 </datalist>
 
-<table>
-  <tr><th>Slot</th><th>Pokémon</th><th>Types</th><th>Base stat total</th>
-      <th>Nickname</th><th>Swap for</th><th>Move to</th><th></th></tr>
-  {% for m in members %}
-  <tr>
-    <td>{{ m.slot }}</td>
-    <td><a href="{{ url_for('pokemon_page', pokedex_number=m.pokedex_number) }}">{{ m.name }}</a></td>
-    <td>{{ m.types }}</td>
-    <td>{{ m.base_stat_total }}</td>
-    <td>
-      <form method="post" action="{{ url_for('teams.set_nickname') }}">
-        <input type="hidden" name="team_name" value="{{ team.team_name }}">
-        <input type="hidden" name="slot" value="{{ m.slot }}">
-        <input name="nickname" value="{{ m.nickname or '' }}" maxlength="{{ nickname_max }}" size="10" placeholder="None">
-        <button type="submit">Save</button>
-      </form>
-    </td>
-    <td>
-      <form method="post" action="{{ url_for('teams.swap_member') }}">
-        <input type="hidden" name="team_name" value="{{ team.team_name }}">
-        <input type="hidden" name="slot" value="{{ m.slot }}">
-        <input name="pokemon" list="pokemon-names" size="10" placeholder="Name or #" required>
-        <button type="submit">Swap</button>
-      </form>
-    </td>
-    <td>
-      <form method="post" action="{{ url_for('teams.move_member') }}">
-        <input type="hidden" name="team_name" value="{{ team.team_name }}">
-        <input type="hidden" name="slot" value="{{ m.slot }}">
-        <select name="to_slot">
-          {% for s in range(1, max_slots + 1) if s != m.slot %}<option>{{ s }}</option>{% endfor %}
-        </select>
-        <button type="submit">Move</button>
-      </form>
-    </td>
-    <td>
-      {% if members | length > 1 %}
-      <form method="post" action="{{ url_for('teams.remove_member') }}" onsubmit="return confirm('Remove this Pokémon from the team?')">
-        <input type="hidden" name="team_name" value="{{ team.team_name }}">
-        <input type="hidden" name="slot" value="{{ m.slot }}">
-        <button type="submit">Remove</button>
-      </form>
-      {% endif %}
-    </td>
-  </tr>
+{# All six slots in order. A filled slot is a Pokédex-style card with its edit forms in a dropdown,
+   and the lowest open slot holds the add form since that's the slot add_member fills. #}
+<div class="slots">
+  {% for s in range(1, max_slots + 1) %}
+  {% set m = members | selectattr("slot", "equalto", s) | first %}
+  {% if m %}
+  <div class="slot" style="--i: {{ loop.index0 }}">
+    <img class="sprite" src="{{ url_for('static', filename='sprites/%d.png' % m.pokedex_number) }}" alt="" width="96" height="96">
+    <span class="num">Slot {{ s }}</span>
+    <span class="dex">#{{ "%03d" | format(m.pokedex_number) }}</span>
+    <a class="name" href="{{ url_for('pokemon_page', pokedex_number=m.pokedex_number) }}">{{ m.name }} <svg class="icon"><use href="#i-arrow"/></svg></a>
+    <span class="nick">{% if m.nickname %}"{{ m.nickname }}"{% endif %}</span>
+    <span class="types">{% for t in m.types.split("/") %}<span class="type t-{{ t }}">{{ t }}</span>{% endfor %}</span>
+    <span class="total">Total: {{ m.base_stat_total }}</span>
+    <details class="edit">
+      <summary>Edit <svg class="icon"><use href="#i-down"/></svg></summary>
+      <div class="dropdown">
+        <form method="post" action="{{ url_for('teams.set_nickname') }}">
+          <input type="hidden" name="team_name" value="{{ team.team_name }}">
+          <input type="hidden" name="slot" value="{{ s }}">
+          <label for="nickname-{{ s }}">Nickname</label>
+          <span class="row">
+            <input id="nickname-{{ s }}" name="nickname" value="{{ m.nickname or '' }}" maxlength="{{ nickname_max }}" placeholder="None">
+            <button type="submit">Save</button>
+          </span>
+        </form>
+        <form method="post" action="{{ url_for('teams.swap_member') }}">
+          <input type="hidden" name="team_name" value="{{ team.team_name }}">
+          <input type="hidden" name="slot" value="{{ s }}">
+          <label for="swap-{{ s }}">Swap For</label>
+          <span class="row">
+            <input id="swap-{{ s }}" name="pokemon" list="pokemon-names" placeholder="Name or #" required>
+            <button type="submit">Swap</button>
+          </span>
+        </form>
+        <form method="post" action="{{ url_for('teams.move_member') }}">
+          <input type="hidden" name="team_name" value="{{ team.team_name }}">
+          <input type="hidden" name="slot" value="{{ s }}">
+          <label for="move-{{ s }}">Move To</label>
+          <span class="row">
+            <select id="move-{{ s }}" name="to_slot">
+              {% for to in range(1, max_slots + 1) if to != s %}<option>{{ to }}</option>{% endfor %}
+            </select>
+            <button type="submit">Move</button>
+          </span>
+        </form>
+        {% if members | length > 1 %}
+        <form method="post" action="{{ url_for('teams.remove_member') }}" onsubmit="return confirm('Remove this Pokémon from the team?')">
+          <input type="hidden" name="team_name" value="{{ team.team_name }}">
+          <input type="hidden" name="slot" value="{{ s }}">
+          <button type="submit" class="danger">Remove</button>
+        </form>
+        {% endif %}
+      </div>
+    </details>
+  </div>
+  {% elif s == open_slots[0] %}
+  <form class="slot open" method="post" action="{{ url_for('teams.add_member') }}" style="--i: {{ loop.index0 }}">
+    <span class="num">Slot {{ s }}</span>
+    <svg class="icon ball"><use href="#i-ball"/></svg>
+    <input type="hidden" name="team_name" value="{{ team.team_name }}">
+    <input name="pokemon" list="pokemon-names" placeholder="Pokémon (name or number)" aria-label="Pokémon" required>
+    <input name="nickname" maxlength="{{ nickname_max }}" placeholder="Nickname (optional)" aria-label="Nickname">
+    <button type="submit">Add to slot {{ s }}</button>
+  </form>
+  {% else %}
+  <div class="slot open" style="--i: {{ loop.index0 }}">
+    <span class="num">Slot {{ s }}</span>
+    <svg class="icon ball"><use href="#i-ball"/></svg>
+    <span class="vacant">Empty</span>
+  </div>
+  {% endif %}
   {% endfor %}
-</table>
+</div>
 
-{% if open_slots %}
-<form method="post" action="{{ url_for('teams.add_member') }}" class="new-team">
-  <input type="hidden" name="team_name" value="{{ team.team_name }}">
-  <input name="pokemon" list="pokemon-names" placeholder="Pokémon (name or number)" required>
-  <input name="nickname" maxlength="{{ nickname_max }}" placeholder="Nickname (optional)">
-  <button type="submit">Add to slot {{ open_slots[0] }}</button>
-</form>
-{% else %}
-<p>This team is full.</p>
-{% endif %}
-
-<h2>Rating: {{ rating.rating }} / 100</h2>
-<table>
-  <tr><th>Base stats (out of 40)</th><td>{{ "%.1f" | format(rating.stat_pts) }}</td></tr>
-  <tr><th>Defense (out of 30)</th><td>{{ "%.1f" | format(rating.defense_pts) }}</td></tr>
-  <tr><th>Offense (out of 20)</th><td>{{ "%.1f" | format(rating.offense_pts) }}</td></tr>
-  <tr><th>Type variety (out of 10)</th><td>{{ "%.1f" | format(rating.variety_pts) }}</td></tr>
-</table>
-
-<h2>Weaknesses</h2>
-{% if weaknesses %}
-<p>Attacking types more of the team takes 2× or 4× damage from than resists:</p>
-<table>
-  <tr><th>Attacking type</th><th>Members weak</th><th>Members resisting</th></tr>
-  {% for w in weaknesses %}
-  <tr><td>{{ w.attacking_type }}</td><td>{{ w.members_weak }}</td><td>{{ w.members_resist }}</td></tr>
-  {% endfor %}
-</table>
-{% else %}
-<p>No type hits more of this team super effectively than the team resists.</p>
-{% endif %}
+<div class="team-stats">
+  <section>
+    <h2>Rating: {{ rating.rating }} / 100</h2>
+    <div class="meters">
+      {% for label, pts, out_of in [("Base Stats", rating.stat_pts, 40), ("Defense", rating.defense_pts, 30),
+                                     ("Offense", rating.offense_pts, 20), ("Type Variety", rating.variety_pts, 10)] %}
+      {% set pct = 100 * pts / out_of %}
+      <div class="meter">
+        <span>{{ label }}</span>
+        <span class="bar"><span class="{{ 'hi' if pct > 50 else 'mid' if pct > 20 else 'lo' }}" style="--fill: {{ '%.1f' | format(pct) }}%"></span></span>
+        <span class="pts">{{ "%.1f" | format(pts) }} / {{ out_of }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section>
+    <h2>Weaknesses</h2>
+    {% if weaknesses %}
+    <table>
+      <tr><th>Attacking Type</th><th>Members Weak</th><th>Members Resisting</th></tr>
+      {% for w in weaknesses %}
+      <tr><td><span class="type t-{{ w.attacking_type }}">{{ w.attacking_type }}</span></td><td>{{ w.members_weak }}</td><td>{{ w.members_resist }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p>No type hits more of this team super effectively than the team resists.</p>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}
