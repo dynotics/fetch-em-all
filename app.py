@@ -10,7 +10,7 @@ from flask import Flask, abort, flash, g, redirect, render_template, request, ur
 
 from auth import auth_bp, login_required
 from db import get_db
-from teams import teams_bp
+from teams import MAX_SLOTS, NICKNAME_MAX, teams_bp
 
 load_dotenv()  # pulls the DB settings + SECRET_KEY out of .env
 
@@ -48,8 +48,9 @@ PAGE_SQL = SEARCH_SQL + "LIMIT %s OFFSET %s"
 # Sizes for the "Showing [20] Pokémon per page" picker. The first one's the default.
 PER_PAGE_OPTIONS = (20, 40, 60)
 
-# The logged-in trainer's teams for their home page. Size is a LEFT JOIN count like Part 2
-# query 2, and the rating comes from the team_rating view (out of 100, capped at 99).
+# The logged-in trainer's teams for their home page and the Add To Team form on Pokémon pages.
+# Size is a LEFT JOIN count like Part 2 query 2, and the rating comes from the team_rating view
+# (out of 100, capped at 99).
 TEAMS_SQL = """
     SELECT t.team_name, t.created_date, COUNT(tm.slot) AS size, r.rating
     FROM team t
@@ -229,11 +230,18 @@ def pokemon_page(pokedex_number):
         cur.execute(OFFENSE_SQL, (pokedex_number,))
         offense = [row["defending_type"] for row in cur.fetchall()]
 
+        # A trainer's teams fill the Add To Team form (guests don't get one)
+        teams = []
+        if g.user:
+            cur.execute(TEAMS_SQL, (g.user["username"],))
+            teams = cur.fetchall()
+
     damage = [(label, [d["attacking_type"] for d in defense if float(d["multiplier"]) == m])
               for label, m in DAMAGE_ROWS]
 
     return render_template("pokemon.html", p=p, abilities=abilities, chain=chain,
-                           damage=damage, offense=offense)
+                           damage=damage, offense=offense, teams=teams, max_slots=MAX_SLOTS,
+                           nickname_max=NICKNAME_MAX)
 
 
 TEAM_NAME_MAX = 50  # team.team_name VARCHAR(50)

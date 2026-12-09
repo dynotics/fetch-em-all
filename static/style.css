@@ -72,6 +72,9 @@ button:hover { background: #4a7ee6; }
 button:active { transform: translateY(2px); --drop: inset 3px 3px 0 rgb(0 0 0 / .22); }
 button.danger { --edge: #8f2a24; background: var(--red); }
 button.danger:hover { background: #e4554d; }
+/* Greyed out when there's nothing it can do, like Add To Team when every team is full */
+button:disabled, button:disabled:hover, button:disabled:active { --edge: #8d96ab;
+  --drop: inset -3px -3px 0 rgb(0 0 0 / .22); background: #b8bfcc; cursor: not-allowed; transform: none; }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 8px var(--px) 0;
            scroll-margin-top: 112px; }
@@ -147,8 +150,8 @@ th { background: #2d3445; color: #e8eaf1; }
 tr:has(td) > th { width: 1%; white-space: nowrap; background: #ece9f8; color: var(--ink); }
 td form { margin: 0; }
 td button { padding: 3px 12px; }
-.new-team { display: flex; flex-wrap: wrap; gap: 14px; margin: 20px var(--px) 0; }
-.new-team input { flex: 1 1 200px; }
+.new-team, .add-to-team { display: flex; flex-wrap: wrap; gap: 14px; margin: 20px var(--px) 0; }
+.new-team input, .add-to-team input, .add-to-team select { flex: 1 1 200px; }
 
 /* Team page. The six slots wear the Pokédex card, but they hold forms, so they skip the hover lift
    (the card would jump around under the cursor while you type). The sprite still bobs. */

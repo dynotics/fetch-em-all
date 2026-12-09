@@ -2,6 +2,28 @@
 
 {% block content %}
 <h1>#{{ p.pokedex_number }} {{ p.name }}</h1>
+{# Trainers can put this Pokémon on a team from here. The form posts to the team page's own add
+   route, which takes the lowest open slot and then shows the team. Full teams stay in the list
+   but can't be picked, and a trainer with no teams can start one with this Pokémon instead. #}
+{% if g.user and teams %}
+{% set open_teams = teams | selectattr("size", "lt", max_slots) | list %}
+<form method="post" action="{{ url_for('teams.add_member') }}" class="add-to-team">
+  <input type="hidden" name="pokemon" value="{{ p.pokedex_number }}">
+  <select name="team_name" aria-label="Team">
+    {% for t in teams %}
+    <option value="{{ t.team_name }}"{% if t.size >= max_slots %} disabled{% endif %}>{{ t.team_name }} ({{ t.size }} / {{ max_slots }})</option>
+    {% endfor %}
+  </select>
+  <input name="nickname" maxlength="{{ nickname_max }}" placeholder="Nickname (optional)" aria-label="Nickname">
+  <button type="submit"{% if not open_teams %} disabled{% endif %}>Add To Team</button>
+</form>
+{% elif g.user %}
+<form method="post" action="{{ url_for('create_team') }}" class="add-to-team">
+  <input type="hidden" name="pokemon" value="{{ p.pokedex_number }}">
+  <input name="team_name" maxlength="50" placeholder="Team name" aria-label="Team name" required>
+  <button type="submit">New Team</button>
+</form>
+{% endif %}
 <table>
   <tr><th>Types</th><td>{{ p.types }}</td></tr>
   <tr><th>Generation</th><td>{{ p.gen_number }} ({{ p.region }})</td></tr>
